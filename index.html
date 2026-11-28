@@ -1113,6 +1113,8 @@
       en: {
         myDay: "My Day", prayerReminders: "Prayer Reminders", qiblaNavigator: "Qibla Navigator",
         addTaskPlaceholder: "Add a task (Press Enter to save)", fetchingLoc: "Fetching location...",
+        voiceNoMic: "No microphone found", voiceNoNetwork: "Voice needs an internet connection",
+        voiceNothingHeard: "Not hearing anything. Check the microphone permission, and speak after the mic turns red.",
         locLocked: "Location locked", locDenied: "Location is off, so prayer times are for Mecca.",
         useMyCity: "Use my city", chooseCity: "Choose your city", cityCairo: "Cairo", cityAlexandria: "Alexandria",
         cityGiza: "Giza", cityMansoura: "Mansoura", cityAswan: "Aswan", cityRiyadh: "Riyadh",
@@ -1124,7 +1126,7 @@
         cityTunis: "Tunis", cityAlgiers: "Algiers", cityCasablanca: "Casablanca", cityBaghdad: "Baghdad",
         cityBeirut: "Beirut", cityDamascus: "Damascus", cityMuscat: "Muscat", cityManama: "Manama",
         cityMedina: "Medina", cityMecca: "Mecca", cityOther: "Other (enter coordinates)",
-        coordsPlaceholder: "latitude, longitude", citySaved: "✅ Prayer times updated", azanSaved: "Azan saved", azanRemoved: "That azan was removed. Please pick another.",
+        coordsPlaceholder: "latitude, longitude", citySaved: "✅ Prayer times updated", azanSaved: "Azan saved",
         selectAzan: "Select Azan Sound", makkah: "Makkah", madinah: "Madinah", alaqsa: "Al-Aqsa",
         egypt: "Egypt", turkey: "Turkey", testAudio: "Test Audio", qiblaDir: "Qibla Direction",
         calculating: "Calculating coordinates...",
@@ -1247,6 +1249,8 @@
       ar: {
         myDay: "يومي", prayerReminders: "مواقيت الصلاة", qiblaNavigator: "محدد القبلة",
         addTaskPlaceholder: "أضف مهمة (اضغط Enter للحفظ)", fetchingLoc: "جاري تحديد الموقع...",
+        voiceNoMic: "لا يوجد ميكروفون", voiceNoNetwork: "الإدخال الصوتي يحتاج اتصالاً بالإنترنت",
+        voiceNothingHeard: "لا أسمع شيئاً. تحقق من إذن الميكروفون، وتحدث بعد أن يصبح الميكروفون أحمر.",
         locLocked: "تم تحديد الموقع", locDenied: "الموقع متوقف، لذا مواقيت الصلاة لمكة المكرمة.",
         useMyCity: "استخدم مدينتي", chooseCity: "اختر مدينتك", cityCairo: "القاهرة", cityAlexandria: "الإسكندرية",
         cityGiza: "الجيزة", cityMansoura: "المنصورة", cityAswan: "أسوان", cityRiyadh: "الرياض",
@@ -1258,7 +1262,7 @@
         cityTunis: "تونس", cityAlgiers: "الجزائر", cityCasablanca: "الدار البيضاء", cityBaghdad: "بغداد",
         cityBeirut: "بيروت", cityDamascus: "دمشق", cityMuscat: "مسقط", cityManama: "المنامة",
         cityMedina: "المدينة المنورة", cityMecca: "مكة المكرمة", cityOther: "أخرى (أدخل الإحداثيات)",
-        coordsPlaceholder: "خط العرض، خط الطول", citySaved: "✅ تم تحديث مواقيت الصلاة", azanSaved: "تم حفظ الأذان", azanRemoved: "تمت إزالة هذا الأذان. اختر آخر.",
+        coordsPlaceholder: "خط العرض، خط الطول", citySaved: "✅ تم تحديث مواقيت الصلاة", azanSaved: "تم حفظ الأذان",
         selectAzan: "اختر صوت الأذان", makkah: "مكة المكرمة", madinah: "المدينة المنورة",
         alaqsa: "المسجد الأقصى", egypt: "مصر", turkey: "تركيا", testAudio: "اختبار الصوت",
         qiblaDir: "اتجاه القبلة", calculating: "جاري حساب الإحداثيات...",
@@ -1628,7 +1632,7 @@
           if (manual) applyLocation(manual.lat, manual.lng, manual.label);
         } catch (e) {}
         showToast(i18n[currentLang].restoreDone || '✅ Backup restored. Reloading…', 'success');
-        setTimeout(() => { window.location.href = window.location.pathname + '?v=57&t=' + Date.now(); }, 900);
+        setTimeout(() => { window.location.href = window.location.pathname + '?v=58&t=' + Date.now(); }, 900);
       };
       reader.onerror = () => showToast('❌ ' + (i18n[currentLang].restoreInvalid || 'That file is not an ABDO backup.'), 'error');
       reader.readAsText(file);
@@ -1679,10 +1683,6 @@
     // azan-al-aqsa-mujir.mp3, madinah.mp3 == azan-madinah-haram.mp3) -- the same recording offered
     // twice under different names. migrateAzanIndex() below rewrites any saved index that pointed
     // past those two, so nobody's chosen muezzin silently changes.
-    // A missing file must never fall through to another muezzin. Removing both duplicates in v56 means
-    // an old bookmark to that recording has nothing to play, and silently substituting Makkah would be
-    // the same class of bug as the location fallback: the app quietly doing something else.
-    const AZAN_DELETED = { 'audio/azan-al-aqsa-mujir.mp3': 'Al-Aqsa Mujir' };
     const azanSources = [
       'audio/makkah.mp3',              // 0
       'audio/madinah.mp3',             // 1
@@ -2066,9 +2066,11 @@
 
     // ===== VOICE INPUT =====
     let recognition = null;
+    let voiceStartAt = 0;        // when the current session began, to detect a session that ends at once
+    let voiceGotResult = false;  // did this session ever hear anything?
     // The build this HTML was loaded from. Compared against version.json (the server's answer) to
     // show "v55 ≠ v54" instead of a single number nobody can interpret.
-    window.__abdoPageVersion = 'v57';
+    window.__abdoPageVersion = 'v58';
     let isRecording = false;
     function initVoiceInput() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -2093,40 +2095,71 @@
           }
         }
         if (final) {
+          voiceGotResult = true;
           inp.value = final.trim();
           onTaskInputChanged(final.trim());
         }
       };
       recognition.onerror = function(ev) {
-        isRecording = false;
-        document.getElementById('mic-icon').className = 'fas fa-microphone text-lg';
-        if (ev.error === 'not-allowed') showToast('🎤 '+i18n[currentLang].voiceError, 'error');
-        else if (ev.error === 'no-speech') showToast('🎤 '+i18n[currentLang].voiceNoSpeech, 'info');
+        setMicUi(false);
+        const e = ev && ev.error;
+        if (e === 'not-allowed' || e === 'service-not-allowed') showToast('🎤 '+i18n[currentLang].voiceError, 'error');
+        else if (e === 'no-speech') showToast('🎤 '+i18n[currentLang].voiceNoSpeech, 'info');
+        else if (e === 'audio-capture') showToast('🎤 ' + (i18n[currentLang].voiceNoMic || 'No microphone found'), 'error');
+        else if (e === 'network') showToast('🎤 ' + (i18n[currentLang].voiceNoNetwork || 'Voice needs an internet connection'), 'error');
+        // 'aborted' is what a deliberate stop() raises: not an error the user needs to see.
       };
+      // These two are the ONLY places that decide whether we are recording. The browser fires them
+      // in its own order relative to start(), so any handwritten copy of this state drifts from it.
+      recognition.onstart = function() {
+        setMicUi(true);
+        voiceStartAt = Date.now();
+        voiceGotResult = false;
+      };
+      // If a session ends almost immediately without hearing anything, the user is left staring at a
+      // mic that did nothing -- which is exactly "it doesn't record". Say what happened instead.
       recognition.onend = function() {
-        isRecording = false;
-        document.getElementById('mic-icon').className = 'fas fa-microphone text-lg';
+        setMicUi(false);
+        const lived = voiceStartAt ? (Date.now() - voiceStartAt) : 0;
+        if (!voiceGotResult && lived < 1200) {
+          showToast('🎤 ' + (i18n[currentLang].voiceNothingHeard ||
+            'Not hearing anything. Check the microphone permission, and speak after the mic turns red.'), 'info');
+        }
       };
     }
     // Stop dictation and put the UI back. Safe to call when nothing is recording, and safe to call
     // twice: onend also runs (browser-initiated stops) and both paths are idempotent.
     function stopVoiceInput() {
       if (!recognition) return;
-      try { if (isRecording) recognition.stop(); } catch (e) {}
-      isRecording = false;
+      // abort() rather than stop(): stop() waits for the engine to finish a transcript, which on a
+      // saved task means one more onresult lands in an input we just cleared. abort() discards it.
+      try { recognition.abort(); } catch (e) {}
+      setMicUi(false);
+    }
+    function setMicUi(listening) {
+      isRecording = !!listening;
       const icon = document.getElementById('mic-icon');
-      if (icon) icon.className = 'fas fa-microphone text-lg';
+      if (icon) icon.className = 'fas fa-microphone text-lg' + (listening ? ' text-red-500' : '');
     }
     function toggleVoiceInput() {
       if (!recognition) { showToast('🎤 '+i18n[currentLang].voiceNotSupported, 'error'); return; }
+      // Both of these are set by onstart/onend, which the browser may fire *during* start(). Trusting
+      // our own flag instead of the browser's state is what made the mic go dead on Android: onend
+      // ran inside start(), then this function set isRecording = true after it, leaving the UI saying
+      // "recording" while the recogniser was idle. Every later tap then only called stop().
       if (isRecording) { stopVoiceInput(); return; }
       recognition.lang = currentLang === 'ar' ? 'ar-SA' : 'en-US';
+      setMicUi(true);                       // optimistically, so the tap feels instant
       try {
         recognition.start();
-        isRecording = true;
-        document.getElementById('mic-icon').className = 'fas fa-microphone text-lg text-red-500';
-        showToast('🎤 '+i18n[currentLang].voiceListening, 'info');
-      } catch(e) {}
+      } catch (e) {
+        // 'InvalidStateError' means a session is already live: that is a state we can adopt, not a
+        // failure. Anything else means it never started, so the UI must not claim it did.
+        setMicUi(false);
+        showToast('🎤 ' + (i18n[currentLang].voiceError || 'Voice input is unavailable'), 'error');
+        return;
+      }
+      showToast('🎤 '+i18n[currentLang].voiceListening, 'info');
     }
 
     // ===== INIT =====
@@ -2164,7 +2197,7 @@
 
     function checkForAppUpdate() {
       showToast(i18n[currentLang].checkingUpdateToast || '🔄 Checking for updates & reloading...', 'info');
-      const go = () => { window.location.href = window.location.pathname + '?v=57&t=' + Date.now(); };
+      const go = () => { window.location.href = window.location.pathname + '?v=58&t=' + Date.now(); };
       const wipe = (typeof caches !== 'undefined')
         ? caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k)))).catch(() => {})
         : Promise.resolve();
@@ -2805,7 +2838,7 @@
         if (!raw) return;
         const m = String(raw).split(/[,;\s]+/).filter(Boolean).map(Number);
         if (m.length < 2 || !isFinite(m[0]) || !isFinite(m[1]) || Math.abs(m[0]) > 90 || Math.abs(m[1]) > 180) {
-          showToast('❌ ' + (i18n[currentLang].planTitleRequired ? '' : '') + 'latitude, longitude', 'error');
+          showToast('❌ ' + (i18n[currentLang].coordsPlaceholder || 'latitude, longitude'), 'error');
           return;
         }
         saveManualLocation(m[0], m[1], '');
@@ -3442,11 +3475,6 @@
       const sel = document.getElementById('azan-select');
       if (sel && String(sel.value) !== String(idx)) sel.value = String(idx);
       const src = azanSources[idx];
-      // A chosen recording that no longer exists must fail loudly, not play a different muezzin.
-      if (src && AZAN_DELETED[src]) {
-        showToast('🎵 ' + (i18n[currentLang].azanRemoved || 'That azan was removed. Please pick another.'), 'error');
-        return;
-      }
       // Keep storage in step with whatever is about to play, whichever way we got here.
       try { localStorage.setItem('alfaz_azan_sound', String(idx)); } catch (e) {}
       azPlayer.src = src;

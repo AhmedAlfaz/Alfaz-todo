@@ -190,6 +190,44 @@ def check_i18n_keys(html):
     missing = sorted(k for k in used if k not in en)
     for k in missing:
         fail(f'i18n: {k} is referenced but has no string')
+
+    # The other direction: a key that exists in both languages but nothing ever displays. Left
+    # unchecked, this is how dead strings accumulate (my own v56 added one). Computed keys such as
+    # i18n[lang]['city' + Id] cannot be resolved statically, so any key matching that shape is
+    # exempt -- the city table is validated against its own id list instead, below.
+    body_js = html
+    computed_prefixes = re.findall(r"i18n\[(?:currentLang|lang)\]\['(\w+)'\s*\+", body_js)
+    refs = set(re.findall(r'i18n\[(?:currentLang|lang)\]\.([A-Za-z0-9_]+)', body_js))
+    refs |= set(re.findall(r'data-i18n(?:-placeholder|-aria-label)?="([^"]+)"', body_js))
+    refs |= set(re.findall(r"\.replace\('\{(\w+)\}'\)", body_js))   # {tasks} style is not a key
+    # Some keys are only ever passed as a bare string to a helper (e.g. placeholders built with
+    # quoted literals). Counting those keeps the gate from flagging live strings as dead.
+    refs |= set(re.findall(r"['\"]([A-Za-z0-9_]+)['\"]", body_js))
+    orphans = []
+    for k in sorted(en):
+        if k in refs:
+            continue
+        if any(k.startswith(pfx) for pfx in computed_prefixes):
+            continue
+        if k in ('End', 'menu'):
+            continue
+        orphans.append(k)
+    if orphans:
+        # Not a failure: only an unused string, never a broken screen. Reported so the list cannot
+        # silently grow, and so nobody mistakes "the gate is green" for "every string is used".
+        NOTE.append(f'i18n: {len(orphans)} defined-but-unused key(s) -> ' + ', '.join(orphans[:8]) +
+                    (f' (+{len(orphans) - 8} more)' if len(orphans) > 8 else ''))
+
+    # The city table is the one place a computed key is built, so validate it directly.
+    city_ids = re.findall(r"\{ id: '([a-zA-Z]+)', lat:", html)
+    if city_ids:
+        bad = []
+        for cid in city_ids:
+            key = 'city' + cid[0].upper() + cid[1:]
+            if key not in en or key not in ar:
+                bad.append(key)
+        if bad:
+            fail('i18n: city keys missing -> ' + ', '.join(bad))
     if not missing and not (en ^ ar):
         NOTE.append(f'i18n: {len(en)} keys, EN=AR complete, every reference resolves')
 
