@@ -10,6 +10,7 @@ Static single-page PWA: **ABDO** — Islamic tasks, prayer reminders, and Qibla 
 - `manifest.json` — PWA manifest (app name, icons, theme)
 - `sw.js` — service worker (caching, offline, notifications)
 - `brand/` — ABDO app icons: `abdo-icon-192-wb.png`, `abdo-icon-512-wb.png`, `abdo-icon-512-maskable-wb.png` (favicon, PWA manifest, notifications)
+- `abdo-api.php` & `api/` — Hostinger PHP 8.3 + MySQL auth, SMTP email verification, OAuth (Google/Apple), and delta cloud sync (no Supabase)
 - `2/index2.html` — alternate/backup version of the same app
 
 ## Tech Stack
@@ -17,8 +18,7 @@ Static single-page PWA: **ABDO** — Islamic tasks, prayer reminders, and Qibla 
 - **Tailwind CSS** via CDN (`cdn.tailwindcss.com`) with inline config — no local Tailwind install
 - **Font Awesome 6.4** via CDN for icons
 - **Aladhan API** (`api.aladhan.com`) for prayer times — requires internet
-- **localStorage** for everything the user owns: tasks, plans, library items, settings
-- No accounts and no server: the removed Supabase layer (v52) is not to be reintroduced without a decision from the CEO
+- **localStorage + Hostinger MySQL Cloud Sync (since v55):** Instant offline-first Guest Mode (`localStorage` + IndexedDB `abdo-cache`) with optional real-email / Google / Apple account sign-in and delta sync via `abdo-api.php` on `abdoapp.com` (never use Supabase)
 - No framework, no npm, no build step
 
 ## Conventions
@@ -39,6 +39,8 @@ Static single-page PWA: **ABDO** — Islamic tasks, prayer reminders, and Qibla 
 ## Agent Rules
 
 - **One file at a time.** Never touch `2/index2.html` unless the user explicitly asks.
+- **Never make unrequested changes.** Fix strictly what the user reported or requested. Never remove, hide, relocate, or redesign existing UI elements (such as the footer, sidebar, or buttons) or add extra features on your own initiative. If multiple UX approaches exist, ask the user before proposing or changing layout behavior.
+- **Plan and confirm first.** Present your proposed change and wait for explicit approval ("Ready to proceed?") before editing files.
 - **Verify after every edit.** Open the browser and visually confirm the change before marking it done. Look for broken layout, JS errors in console, missing translations.
 - **RTL-aware.** When editing markup, check that your changes work with `dir="rtl"` (Arabic). Use logical CSS properties (`ms-`, `me-`, `ps-`, `pe-`, `start`, `end`) not physical left/right where possible.
 - **Dark mode.** Always add `dark:` variants alongside light-mode Tailwind classes. Missing dark variants are a common visual bug.
@@ -65,10 +67,10 @@ Static single-page PWA: **ABDO** — Islamic tasks, prayer reminders, and Qibla 
 | `project-draft.md` | Add ideas, update status | — | — |
 | `2/index2.html` | **NEVER** touch | — | Unless explicitly asked |
 
-## Data Constraints (device-local only, since v52)
+## Data Constraints (offline-first + Hostinger MySQL sync, since v55)
 
-- **~5 MB** is the hard `localStorage` ceiling per origin; UTF-16 means ~2.5M characters. Tasks and plans are small; the Quran ayah text cache is the only thing that grows fast.
-- **No server copy exists.** The browser can evict site data (and Safari deletes it after 7 days of disuse unless installed to the home screen). Backup & Restore in the sidebar is the only recovery path — protect it.
+- **~5 MB** is the hard `localStorage` ceiling per origin; UTF-16 means ~2.5M characters. Tasks and plans are small; regenerable caches live in IndexedDB (`abdo-cache`).
+- **Guest Mode + Cloud Sync + Backup & Restore:** Guest users live only on-device until they sign in; signed-in users sync delta changes (`updated_ms` + tombstones) with Hostinger MySQL (`u422954189_abdo_alfa`), and Backup & Restore in the sidebar remains protected as a portable JSON recovery path. Never commit `api/config.php` to Git.
 - Export format is versioned (`schema`), so a future IndexedDB move can still read old backups.
 - Anything new and user-owned must be added to `BACKUP_KEYS` in `index.html`, or it will silently miss every backup.
 - **Time is the second-biggest hazard after data loss.** Dates are ISO strings (`YYYY-MM-DD`), recurrence maths runs on integer day numbers (`isoToDay`), and prayer times are stored with the zone they belong to then converted to the device clock. Any new date logic goes through those helpers — never `new Date(str)` on a bare date — and gets a case in `tools/test_planner_time.py`.

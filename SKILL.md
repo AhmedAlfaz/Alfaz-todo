@@ -95,6 +95,7 @@ Stop immediately and discuss with me when:
 - [2026-08-18] Lesson: Vibration patterns distinguish alerts: strong triple pulse [300,100,300] for prayers, gentler [200,100,200] for tasks. Users recognize alert type by vibration alone without looking at screen.
 - [2026-08-18] Lesson: Notification API vibrate option must match the alert pattern. Add badge and icon so notifications stand out on lock screen. Use requireInteraction: true to prevent auto-dismiss before user reads.
 - [2026-08-18] Lesson: Service Worker notification click should focus existing windows (includeUncontrolled: true) instead of opening duplicates. Better UX: single app instance persists state.
+- [2026-12-01] Lesson: When CEO reports a visual overlap (e.g., footer appearing over sidebar), fix ONLY the positioning/overlap (offsetting `.bottom-nav` beside `#sidebar` in LTR/RTL) — NEVER decide on your own to hide, remove, or relocate existing UI elements that weren't asked to be removed.
 
 ## 7. Infrastructure Constraints (Supabase Free Tier)
 

@@ -35,6 +35,7 @@
 
 # Repo scaffolding that must never be web-served. The leading-slash forms are what Apache
 # matches for a file at the web root; push/ keeps its own, stricter rule for .php and queue/.
+RedirectMatch 403 ^/api(/|$)
 RedirectMatch 403 ^/tools(/|$)
 RedirectMatch 403 ^/2(/|$)
 RedirectMatch 403 ^/docs(/|$)

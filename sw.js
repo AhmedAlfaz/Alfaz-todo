@@ -6,7 +6,7 @@
 // screen offline. So: required files use addAll (all-or-nothing, install fails -> the old worker
 // keeps serving and we fix the deploy), optional files are best-effort.
 
-const VERSION = 'v54';
+const VERSION = 'v58';
 const CACHE_NAME = 'alfaz-todo-' + VERSION;
 const CORE = ['.', 'index.html', 'sw.js', 'site-config.json'];
 const OPTIONAL = [
@@ -40,6 +40,7 @@ self.addEventListener('fetch', event => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.endsWith('.php')) return;
 
   // HTML and navigations: network first, cache as the offline fallback. Never serve a cached
   // shell ahead of the network or updates become invisible for up to the CDN's max-age.

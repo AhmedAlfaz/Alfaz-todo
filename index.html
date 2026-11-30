@@ -37,6 +37,8 @@
     #task-alarm-modal.hidden,
     #edit-task-modal.hidden,
     #custom-dua-modal.hidden,
+    #auth-modal.hidden,
+    #account-modal.hidden,
     #khatmah-modal.hidden { display: none !important; visibility: hidden !important; pointer-events: none !important; }
     html, body { margin: 0; min-height: 100%; }
     body {
@@ -90,8 +92,8 @@
     #app-main { padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
     #task-list { padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
     #occasions-month-list { margin-bottom: 24px; }
-    @media (min-width: 768px) { #app-main { padding-bottom: 32px; } #task-list { padding-bottom: 24px; } }
-    #sidebar { width: 16rem; background: #fff; border-right: 1px solid #e5e7eb; }
+    @media (min-width: 768px) { .bottom-nav { left: 16rem; right: 0; } [dir="rtl"] .bottom-nav { left: 0; right: 16rem; } #app-main { padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px)); } #task-list { padding-bottom: 64px; } }
+    #sidebar { width: 16rem; height: 100vh; overflow-y: auto; background: #fff; border-right: 1px solid #e5e7eb; }
     [dir="rtl"] #sidebar { border-right: none; border-left: 1px solid #e5e7eb; }
     main { flex: 1; background: #f9fafb; }
     .dark body, .dark { background: #111827; color: #e5e7eb; }
@@ -156,6 +158,13 @@
     .planner-view-btn.active { background: #fff; color: #2563eb; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
     .dark .planner-view-btn.active { background: #111827; color: #93c5fd; }
     .plan-done { text-decoration: line-through; opacity: .55; }
+    html { color-scheme: light; }
+    html.dark { color-scheme: dark; }
+    .dt-picker-wrap { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
+    .dt-picker-wrap input[type="date"],
+    .dt-picker-wrap input[type="time"] { cursor: pointer; appearance: none; -webkit-appearance: none; }
+    .dt-picker-wrap input[type="date"]::-webkit-calendar-picker-indicator,
+    .dt-picker-wrap input[type="time"]::-webkit-calendar-picker-indicator { display: none; -webkit-appearance: none; }
   </style>
   <!-- ABDO push: inert until push-config.json exists on this origin. -->
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
@@ -176,7 +185,7 @@
   <div id="toast-container" class="fixed top-4 right-4 z-[70] space-y-2"></div>
 
   <!-- ==================== SIDEBAR ==================== -->
-  <aside id="sidebar" class="sidebar w-64 bg-white dark:bg-gray-800 border-e border-gray-200 dark:border-gray-700 flex flex-col transition-all duration-300 md:translate-x-0">
+  <aside id="sidebar" class="sidebar w-64 h-screen overflow-y-auto bg-white dark:bg-gray-800 border-e border-gray-200 dark:border-gray-700 flex flex-col transition-all duration-300 md:translate-x-0">
     
     <!-- Logo -->
     <div class="p-4 flex items-center justify-between mb-2 border-b border-gray-200 dark:border-gray-700 pb-4">
@@ -188,6 +197,34 @@
         </div>
       </div>
       <button onclick="if(sidebarOpen)toggleSidebar()" class="md:hidden text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-xl leading-none p-1"><i class="fas fa-times"></i></button>
+    </div>
+
+    <!-- Account & Sync Card -->
+    <div class="px-4 mb-3">
+      <div id="sidebar-guest-card" class="p-3 rounded-xl bg-blue-50/80 dark:bg-gray-700/60 border border-blue-100 dark:border-gray-600">
+        <div class="mb-2">
+          <p class="text-xs font-bold text-gray-700 dark:text-gray-200"><i class="fas fa-user-circle me-1.5 text-blue-500"></i><span data-i18n="guestModeLabel">Guest Mode</span></p>
+          <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5" data-i18n="guestModeSub">Saved on this device only</p>
+        </div>
+        <button type="button" onclick="openAuthModal('login')" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 px-3 rounded-lg text-xs font-bold transition shadow-sm flex items-center justify-center gap-1.5">
+          <i class="fas fa-cloud-arrow-up"></i>
+          <span data-i18n="signInSyncBtn">Sign In &amp; Sync</span>
+        </button>
+      </div>
+      <button type="button" id="sidebar-user-card" onclick="openAccountModal()" class="hidden w-full text-start p-3 rounded-xl bg-emerald-50/80 dark:bg-gray-700/70 border border-emerald-200 dark:border-gray-600 hover:bg-emerald-100/70 dark:hover:bg-gray-700 transition">
+        <div class="flex items-center gap-2.5">
+          <div id="sidebar-user-avatar" class="w-9 h-9 rounded-full bg-blue-600 text-white font-bold text-sm flex items-center justify-center flex-shrink-0">A</div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5">
+              <p id="sidebar-user-name" class="text-xs font-bold text-gray-800 dark:text-white truncate">User</p>
+              <span id="sidebar-user-tier" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300" data-i18n="tierFree">Free</span>
+            </div>
+            <p id="sidebar-user-email" class="text-[11px] text-gray-500 dark:text-gray-400 truncate" dir="ltr"></p>
+            <p id="sidebar-sync-status" class="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5" data-i18n="syncedBadge">Synced ✓</p>
+          </div>
+          <i class="fas fa-sliders text-gray-400 text-xs"></i>
+        </div>
+      </button>
     </div>
 
     <!-- Language & Dark Mode -->
@@ -204,15 +241,15 @@
 
     <!-- Nav -->
     <nav class="flex-1 px-2 space-y-1">
-      <button onclick="switchView('tasks-view', this)" class="nav-item active w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition">
+      <button data-view="tasks-view" onclick="switchView('tasks-view', this)" class="nav-item active w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition">
         <i class="fas fa-sun text-amber-400 w-5 text-center"></i>
         <span data-i18n="myDay">My Day</span>
       </button>
-      <button onclick="switchView('prayers-view', this)" class="nav-item w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition">
+      <button data-view="prayers-view" onclick="switchView('prayers-view', this)" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition">
         <i class="fas fa-mosque text-green-500 w-5 text-center"></i>
         <span data-i18n="prayerReminders">Prayer Reminders</span>
       </button>
-      <button onclick="switchView('library-view', this); renderLibrary('all');" class="nav-item w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition">
+      <button data-view="library-view" onclick="switchView('library-view', this); renderLibrary('all');" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition">
         <i class="fas fa-book-quran text-emerald-500 w-5 text-center"></i>
         <span data-i18n="library">Library</span>
       </button>
@@ -263,7 +300,13 @@
     <div id="tasks-view" class="view-section max-w-3xl mx-auto h-full flex flex-col pt-10 md:pt-0">
       <div class="flex items-center justify-between mb-1">
         <h2 class="text-3xl font-bold text-gray-800 dark:text-white" id="tasks-heading" data-i18n="myDay">My Day</h2>
-        <span class="text-4xl" id="tasks-emoji">☀️</span>
+        <div class="flex items-center gap-2">
+          <button type="button" id="top-auth-pill" onclick="onTopAuthPillClick()" class="px-3 py-1.5 rounded-full text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition flex items-center gap-1.5">
+            <i class="fas fa-user-check text-[11px]" id="top-auth-pill-icon"></i>
+            <span id="top-auth-pill-label" data-i18n="signInBtn">Sign In</span>
+          </button>
+          <span class="text-4xl" id="tasks-emoji">☀️</span>
+        </div>
       </div>
       <p class="text-gray-500 dark:text-gray-400 text-sm mb-4" id="date-display">Date</p>
 
@@ -314,8 +357,16 @@
         </div>
         <!-- Task options row -->
         <div class="flex items-center gap-2 mt-2 flex-wrap">
-          <input type="date" id="task-due-date" class="text-xs bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1 text-gray-700 dark:text-gray-200 focus:outline-none focus:border-blue-500">
-          <input type="time" id="task-due-time" class="text-xs bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1 text-gray-700 dark:text-gray-200 focus:outline-none focus:border-blue-500">
+          <div onclick="openDateTimePicker('task-due-date')" class="dt-picker-wrap text-xs bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg px-2.5 py-1 text-gray-700 dark:text-gray-200 focus-within:border-blue-500 gap-1.5">
+            <i class="far fa-calendar text-blue-500 text-[11px] pointer-events-none"></i>
+            <input type="date" id="task-due-date" class="bg-transparent border-none focus:outline-none text-xs text-gray-700 dark:text-gray-200 p-0">
+            <i class="fas fa-chevron-down text-[9px] text-gray-400 dark:text-gray-400 pointer-events-none"></i>
+          </div>
+          <div onclick="openDateTimePicker('task-due-time')" class="dt-picker-wrap text-xs bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg px-2.5 py-1 text-gray-700 dark:text-gray-200 focus-within:border-blue-500 gap-1.5">
+            <i class="far fa-clock text-blue-500 text-[11px] pointer-events-none"></i>
+            <input type="time" id="task-due-time" class="bg-transparent border-none focus:outline-none text-xs text-gray-700 dark:text-gray-200 p-0">
+            <i class="fas fa-chevron-down text-[9px] text-gray-400 dark:text-gray-400 pointer-events-none"></i>
+          </div>
           <select id="task-reminder" class="text-xs bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1 text-gray-700 dark:text-gray-200 focus:outline-none focus:border-blue-500 cursor-pointer">
             <option value="" data-i18n="noReminder">No reminder</option>
             <option value="0">At time</option>
@@ -358,7 +409,11 @@
           </div>
           <div class="flex items-center gap-2">
             <label class="text-xs text-gray-500 dark:text-gray-400" data-i18n="endRepeat">End:</label>
-            <input type="date" id="recurrence-end-date" class="text-xs border rounded-lg px-2 py-1 bg-gray-50 dark:bg-gray-700 dark:border-gray-600 text-gray-700 dark:text-gray-200 focus:outline-none">
+            <div onclick="openDateTimePicker('recurrence-end-date')" class="dt-picker-wrap text-xs border border-gray-300 dark:border-gray-600 rounded-lg px-2.5 py-1 bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200 gap-1.5">
+              <i class="far fa-calendar text-blue-500 text-[11px] pointer-events-none"></i>
+              <input type="date" id="recurrence-end-date" class="bg-transparent border-none focus:outline-none text-xs text-gray-700 dark:text-gray-200 p-0">
+              <i class="fas fa-chevron-down text-[9px] text-gray-400 pointer-events-none"></i>
+            </div>
           </div>
         </div>
       </div>
@@ -442,33 +497,42 @@
       <!-- Compass -->
       <div class="relative w-72 h-72" dir="ltr">
         <!-- Outer ring -->
-        <div class="absolute inset-0 rounded-full border-[8px] border-gray-200 dark:border-gray-600 shadow-2xl bg-white dark:bg-gray-800 pointer-events-none"></div>
+        <div id="compass-outer-ring" class="absolute inset-0 rounded-full border-[8px] border-gray-200 dark:border-gray-600 shadow-2xl bg-white dark:bg-gray-800 pointer-events-none transition-all duration-300"></div>
         <!-- Fixed Qibla indicator (top) -->
-        <div class="absolute top-0 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
-          <div class="w-0 h-0 border-l-[8px] border-r-[8px] border-t-[14px] border-l-transparent border-r-transparent border-t-green-600 drop-shadow-md"></div>
+        <div class="absolute -top-1 left-1/2 -translate-x-1/2 z-20 pointer-events-none flex flex-col items-center">
+          <div class="w-0 h-0 border-l-[9px] border-r-[9px] border-t-[15px] border-l-transparent border-r-transparent border-t-emerald-600 drop-shadow-md"></div>
         </div>
         <!-- Fixed "you are here" dot -->
         <div class="w-6 h-6 bg-gray-800 dark:bg-white rounded-full z-30 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 border-4 border-white dark:border-gray-800 shadow-md pointer-events-none"></div>
         <!-- Rotating dial -->
-        <div id="compass-dial" class="absolute inset-2 rounded-full transition-transform duration-300 ease-out" style="transform: rotate(0deg);">
+        <div id="compass-dial" class="absolute inset-2 rounded-full transition-transform duration-150 ease-out" style="transform: rotate(0deg);">
           <div class="absolute top-2 left-1/2 -translate-x-1/2 text-red-500 font-bold text-sm">N</div>
           <div class="absolute bottom-2 left-1/2 -translate-x-1/2 text-gray-400 font-bold text-sm">S</div>
-          <div class="absolute top-1/2 right-1 -translate-y-1/2 text-gray-400 font-bold text-sm">E</div>
-          <div class="absolute top-1/2 left-1 -translate-y-1/2 text-gray-400 font-bold text-sm">W</div>
+          <div class="absolute top-1/2 right-2 -translate-y-1/2 text-gray-400 font-bold text-sm">E</div>
+          <div class="absolute top-1/2 left-2 -translate-y-1/2 text-gray-400 font-bold text-sm">W</div>
           <!-- Tick marks -->
           <div class="absolute top-0 left-1/2 -translate-x-1/2 w-0.5 h-3 bg-gray-300 dark:bg-gray-500"></div>
           <div class="absolute bottom-0 left-1/2 -translate-x-1/2 w-0.5 h-3 bg-gray-300 dark:bg-gray-500"></div>
           <div class="absolute top-1/2 right-0 -translate-y-1/2 w-3 h-0.5 bg-gray-300 dark:bg-gray-500"></div>
           <div class="absolute top-1/2 left-0 -translate-y-1/2 w-3 h-0.5 bg-gray-300 dark:bg-gray-500"></div>
           <!-- Qibla marker (positioned by JS) -->
-          <div id="qibla-marker" class="absolute top-1/2 left-1/2 w-0 h-0 z-10 hidden"></div>
+          <div id="qibla-marker" class="absolute top-1/2 left-1/2 w-0 h-0 z-10 hidden pointer-events-none"></div>
         </div>
       </div>
 
+      <div id="qibla-aligned-pill" class="hidden mt-4 px-4 py-1.5 rounded-full bg-emerald-600 text-white text-xs font-extrabold shadow-md animate-pulse" data-i18n="qiblaAlignedBadge">🕋 Facing Qibla ✓</div>
+      <p id="compass-sensor-status" class="mt-3 text-xs font-medium text-gray-500 dark:text-gray-400 text-center"></p>
+
       <!-- Angle Display -->
-      <div class="mt-6 bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 rounded-xl px-8 py-4 text-center">
-        <p class="text-xs text-green-600 dark:text-green-400 mb-1">Qibla Bearing</p>
-        <span class="text-3xl font-bold text-green-700 dark:text-green-400" id="qibla-angle-text">--°</span>
+      <div class="mt-4 grid grid-cols-2 gap-3 w-full max-w-xs">
+        <div class="bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 rounded-xl px-4 py-3 text-center">
+          <p class="text-[11px] text-green-600 dark:text-green-400 mb-0.5" data-i18n="qiblaBearingLabel">Qibla Bearing</p>
+          <span class="text-2xl font-bold text-green-700 dark:text-green-400" id="qibla-angle-text" dir="ltr">--°</span>
+        </div>
+        <div class="bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-center">
+          <p class="text-[11px] text-gray-500 dark:text-gray-400 mb-0.5" data-i18n="yourHeadingLabel">Your Heading</p>
+          <span class="text-2xl font-bold text-gray-800 dark:text-white" id="compass-heading-text" dir="ltr">0°</span>
+        </div>
       </div>
 
       <button onclick="requestDeviceOrientation()" class="mt-8 bg-gray-800 dark:bg-gray-700 text-white px-6 py-3 rounded-xl shadow-md hover:bg-gray-900 dark:hover:bg-gray-600 transition flex items-center">
@@ -592,8 +656,16 @@
         <h3 class="text-lg font-bold text-gray-800 dark:text-white mb-4" id="plan-modal-title">Add Plan</h3>
         <input type="text" id="plan-title" data-i18n-placeholder="planTitlePlaceholder" placeholder="Plan title" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-sm mb-3 focus:outline-none focus:border-blue-500">
         <div class="flex gap-2 mb-3">
-          <input type="date" id="plan-date" onchange="updatePlanHijriLabel()" class="w-1/2 text-sm bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl px-3 py-2.5 text-gray-700 dark:text-gray-200">
-          <input type="time" id="plan-time" class="w-1/2 text-sm bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl px-3 py-2.5 text-gray-700 dark:text-gray-200">
+          <div onclick="openDateTimePicker('plan-date')" class="dt-picker-wrap w-1/2 text-sm bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl px-3 py-2.5 text-gray-700 dark:text-gray-200 justify-between gap-1.5">
+            <i class="far fa-calendar text-blue-500 text-xs pointer-events-none"></i>
+            <input type="date" id="plan-date" onchange="updatePlanHijriLabel()" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-sm text-gray-700 dark:text-gray-200 p-0">
+            <i class="fas fa-chevron-down text-[10px] text-gray-400 pointer-events-none"></i>
+          </div>
+          <div onclick="openDateTimePicker('plan-time')" class="dt-picker-wrap w-1/2 text-sm bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl px-3 py-2.5 text-gray-700 dark:text-gray-200 justify-between gap-1.5">
+            <i class="far fa-clock text-blue-500 text-xs pointer-events-none"></i>
+            <input type="time" id="plan-time" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-sm text-gray-700 dark:text-gray-200 p-0">
+            <i class="fas fa-chevron-down text-[10px] text-gray-400 pointer-events-none"></i>
+          </div>
         </div>
         <p id="plan-hijri" class="text-xs text-emerald-600 dark:text-emerald-400 -mt-2 mb-3"></p>
         <textarea id="plan-note" rows="2" data-i18n-placeholder="planNotePlaceholder" placeholder="Note (optional)" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-sm mb-3 focus:outline-none focus:border-blue-500"></textarea>
@@ -606,7 +678,11 @@
         </select>
         <div id="plan-repeat-extra" class="hidden flex gap-2 mb-3">
           <select id="plan-interval" class="w-1/2 text-sm bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl px-3 py-2.5 text-gray-700 dark:text-gray-200 cursor-pointer"></select>
-          <input type="date" id="plan-until" class="w-1/2 text-sm bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl px-3 py-2.5 text-gray-700 dark:text-gray-200" title="Ends on">
+          <div onclick="openDateTimePicker('plan-until')" class="dt-picker-wrap w-1/2 text-sm bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl px-3 py-2.5 text-gray-700 dark:text-gray-200 justify-between gap-1.5" title="Ends on">
+            <i class="far fa-calendar text-blue-500 text-xs pointer-events-none"></i>
+            <input type="date" id="plan-until" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-sm text-gray-700 dark:text-gray-200 p-0">
+            <i class="fas fa-chevron-down text-[10px] text-gray-400 pointer-events-none"></i>
+          </div>
         </div>
         <select id="plan-reminder" class="w-full text-sm bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl px-3 py-2.5 text-gray-700 dark:text-gray-200 mb-3 cursor-pointer">
           <option value="" data-i18n="noReminder">No reminder</option>
@@ -636,11 +712,19 @@
         <div class="grid grid-cols-2 gap-3 mb-3">
           <div>
             <label class="block text-xs text-gray-500 dark:text-gray-400 mb-1" data-i18n="dueDateLabel">Due Date</label>
-            <input type="date" id="edit-task-date" class="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-sm focus:outline-none">
+            <div onclick="openDateTimePicker('edit-task-date')" class="dt-picker-wrap w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-sm justify-between gap-1.5">
+              <i class="far fa-calendar text-blue-500 text-xs pointer-events-none"></i>
+              <input type="date" id="edit-task-date" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-sm text-gray-800 dark:text-white p-0">
+              <i class="fas fa-chevron-down text-[10px] text-gray-400 pointer-events-none"></i>
+            </div>
           </div>
           <div>
             <label class="block text-xs text-gray-500 dark:text-gray-400 mb-1" data-i18n="dueTimeLabel">Due Time</label>
-            <input type="time" id="edit-task-time" class="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-sm focus:outline-none">
+            <div onclick="openDateTimePicker('edit-task-time')" class="dt-picker-wrap w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-sm justify-between gap-1.5">
+              <i class="far fa-clock text-blue-500 text-xs pointer-events-none"></i>
+              <input type="time" id="edit-task-time" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-sm text-gray-800 dark:text-white p-0">
+              <i class="fas fa-chevron-down text-[10px] text-gray-400 pointer-events-none"></i>
+            </div>
           </div>
         </div>
         <div class="mb-4">
@@ -908,8 +992,7 @@
         </div>
 
         <p class="text-sm text-gray-600 dark:text-gray-300 leading-relaxed mb-2" data-i18n="backupExplainer">
-          ABDO has no account and no cloud copy — your tasks, plans and adhkar live only on this device.
-          Save a backup file now and then, so a lost phone or cleared browser never costs you your data.
+          Download a portable backup file of your tasks, plans, and custom adhkar anytime — extra peace of mind alongside cloud sync.
         </p>
         <p id="backup-counts" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-1"></p>
         <p id="backup-cache" class="text-[11px] text-gray-400 dark:text-gray-500 mb-4"></p>
@@ -1044,6 +1127,125 @@
       </div>
     </div>
 
+    <div id="auth-modal" class="hidden fixed inset-0 bg-black/75 z-[98] flex items-center justify-center p-4">
+      <div class="bg-white dark:bg-gray-800 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-gray-700 max-h-[92vh] overflow-y-auto">
+        <div class="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-gray-700 mb-4">
+          <div class="flex items-center gap-2.5">
+            <img src="brand/abdo-icon-192-wb.png" alt="" class="w-8 h-8 rounded-full bg-black">
+            <h3 class="font-bold text-gray-800 dark:text-white text-lg" id="auth-modal-heading" data-i18n="authWelcomeTitle">Welcome to ABDO</h3>
+          </div>
+          <button type="button" onclick="closeAuthModal()" class="text-gray-400 hover:text-red-500 transition p-1" aria-label="Close" data-i18n-aria-label="close"><i class="fas fa-times"></i></button>
+        </div>
+
+        <p id="auth-modal-sub" class="text-xs text-gray-500 dark:text-gray-400 mb-4" data-i18n="authWelcomeSub">Sync your tasks, plans, and adhkar across all your devices.</p>
+        <div id="auth-error-box" class="hidden mb-3 p-3 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-xs font-medium text-red-600 dark:text-red-300"></div>
+
+        <div id="auth-oauth-section" class="space-y-2.5 mb-4">
+          <div id="google-btn-render" class="hidden flex justify-center"></div>
+          <button type="button" id="auth-google-btn" onclick="startGoogleSignIn()" class="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 text-gray-800 dark:text-white text-sm font-semibold transition shadow-sm">
+            <i class="fab fa-google text-red-500 text-base"></i>
+            <span data-i18n="continueGoogle">Continue with Google</span>
+          </button>
+          <button type="button" id="auth-apple-btn" onclick="startAppleSignIn()" class="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl bg-black hover:bg-gray-900 text-white text-sm font-semibold transition shadow-sm">
+            <i class="fab fa-apple text-lg"></i>
+            <span data-i18n="continueApple">Continue with Apple</span>
+          </button>
+          <div class="flex items-center gap-3 pt-1">
+            <div class="h-px bg-gray-200 dark:bg-gray-700 flex-1"></div>
+            <span class="text-[11px] text-gray-400 dark:text-gray-500 font-medium" data-i18n="orWithEmail">or continue with email</span>
+            <div class="h-px bg-gray-200 dark:bg-gray-700 flex-1"></div>
+          </div>
+        </div>
+
+        <form id="auth-form-main" onsubmit="submitAuthMain(event)" class="space-y-3">
+          <div id="auth-name-wrap" class="hidden">
+            <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1" data-i18n="nameLabel">Your Name</label>
+            <input type="text" id="auth-name" data-i18n-placeholder="namePlaceholder" placeholder="Ahmed" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-sm focus:outline-none focus:border-blue-500">
+          </div>
+          <div id="auth-email-wrap">
+            <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1" data-i18n="emailLabel">Email Address</label>
+            <input type="email" id="auth-email" dir="ltr" autocomplete="email" data-i18n-placeholder="emailPlaceholder" placeholder="you@example.com" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-sm focus:outline-none focus:border-blue-500">
+          </div>
+          <div id="auth-code-wrap" class="hidden">
+            <p class="text-xs text-gray-600 dark:text-gray-300 mb-2"><span data-i18n="verifyEmailSub">Enter the 6-digit code sent to</span> <strong id="auth-code-email" dir="ltr" class="text-blue-600 dark:text-blue-400"></strong></p>
+            <input type="text" id="auth-code" dir="ltr" inputmode="numeric" maxlength="6" autocomplete="one-time-code" data-i18n-placeholder="codePlaceholder" placeholder="6-digit code" class="w-full px-4 py-3 rounded-xl border-2 border-blue-400 dark:border-blue-500 bg-blue-50/40 dark:bg-gray-700 text-center font-mono text-2xl tracking-[0.4em] font-extrabold text-gray-900 dark:text-white focus:outline-none">
+          </div>
+          <div id="auth-pass-wrap">
+            <div class="flex items-center justify-between mb-1">
+              <label id="auth-pass-label" class="text-xs font-semibold text-gray-600 dark:text-gray-300" data-i18n="passwordLabel">Password</label>
+              <button type="button" id="auth-forgot-link" onclick="switchAuthMode('forgot')" class="text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium" data-i18n="forgotPasswordLink">Forgot password?</button>
+            </div>
+            <div class="relative" dir="ltr">
+              <input type="password" id="auth-password" dir="ltr" autocomplete="current-password" data-i18n-placeholder="passwordPlaceholder" placeholder="At least 8 characters" class="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-sm focus:outline-none focus:border-blue-500">
+              <button type="button" onclick="toggleAuthPassVis()" class="absolute inset-y-0 right-0 px-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"><i class="fas fa-eye" id="auth-pass-eye"></i></button>
+            </div>
+          </div>
+
+          <button type="submit" id="auth-submit-btn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl text-sm shadow-md transition flex items-center justify-center gap-2">
+            <span id="auth-submit-label" data-i18n="signInBtn">Sign In</span>
+          </button>
+        </form>
+
+        <div id="auth-resend-row" class="hidden mt-3 flex items-center justify-between text-xs">
+          <button type="button" onclick="resendAuthCode()" class="text-blue-600 dark:text-blue-400 font-semibold hover:underline" data-i18n="resendCodeBtn">Resend Code</button>
+          <button type="button" onclick="switchAuthMode('login')" class="text-gray-500 dark:text-gray-400 hover:underline" data-i18n="backToSignIn">Back to Sign In</button>
+        </div>
+
+        <div id="auth-switch-row" class="mt-4 pt-3 border-t border-gray-100 dark:border-gray-700 text-center text-xs text-gray-500 dark:text-gray-400">
+          <span id="auth-switch-prompt" data-i18n="noAccountYet">New to ABDO?</span>
+          <button type="button" id="auth-switch-btn" onclick="toggleLoginRegister()" class="ms-1 text-blue-600 dark:text-blue-400 font-bold hover:underline" data-i18n="createAccountBtn">Create Account</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="account-modal" class="hidden fixed inset-0 bg-black/75 z-[98] flex items-center justify-center p-4">
+      <div class="bg-white dark:bg-gray-800 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-gray-700 max-h-[92vh] overflow-y-auto">
+        <div class="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-gray-700 mb-4">
+          <h3 class="font-bold text-gray-800 dark:text-white text-lg" data-i18n="accountSettingsTitle">Account &amp; Cloud Sync</h3>
+          <button type="button" onclick="closeAccountModal()" class="text-gray-400 hover:text-red-500 transition p-1" aria-label="Close" data-i18n-aria-label="close"><i class="fas fa-times"></i></button>
+        </div>
+
+        <div class="flex items-center gap-3 p-3.5 rounded-xl bg-gray-50 dark:bg-gray-700/60 border border-gray-200 dark:border-gray-600 mb-4">
+          <div id="acc-modal-avatar" class="w-12 h-12 rounded-full bg-blue-600 text-white font-bold text-lg flex items-center justify-center flex-shrink-0">A</div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2">
+              <p id="acc-modal-name" class="font-bold text-gray-900 dark:text-white truncate">User</p>
+              <span id="acc-modal-tier" class="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300" data-i18n="tierFree">Free</span>
+            </div>
+            <p id="acc-modal-email" class="text-xs text-gray-500 dark:text-gray-400 truncate" dir="ltr"></p>
+            <p id="acc-modal-sync" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 mt-1" data-i18n="syncedBadge">Synced ✓</p>
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          <button type="button" onclick="syncCloudNow(true)" class="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl text-sm font-semibold transition shadow-sm">
+            <i class="fas fa-arrows-rotate"></i>
+            <span data-i18n="syncNowBtn">Sync Now</span>
+          </button>
+          <button type="button" onclick="closeAccountModal(); openBackupModal();" class="w-full flex items-center justify-center gap-2 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 py-2.5 rounded-xl text-sm font-medium transition">
+            <i class="fas fa-database"></i>
+            <span data-i18n="backupBtn">Backup &amp; Restore</span>
+          </button>
+          <button type="button" onclick="signOutAccount()" class="w-full flex items-center justify-center gap-2 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 py-2.5 rounded-xl text-sm font-medium transition">
+            <i class="fas fa-right-from-bracket"></i>
+            <span data-i18n="signOutBtn">Sign Out</span>
+          </button>
+        </div>
+
+        <div class="mt-5 pt-4 border-t border-gray-200 dark:border-gray-700">
+          <button type="button" onclick="toggleDeleteAccountBox()" class="text-xs font-semibold text-red-500 hover:text-red-600 flex items-center gap-1.5">
+            <i class="fas fa-trash-can"></i>
+            <span data-i18n="deleteAccountBtn">Delete Account</span>
+          </button>
+          <div id="delete-account-box" class="hidden mt-3 p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 space-y-2.5">
+            <p class="text-xs text-red-700 dark:text-red-300 leading-relaxed" data-i18n="deleteAccountWarn">Permanently deletes your ABDO account and all cloud data. Type DELETE below to confirm.</p>
+            <input type="text" id="delete-confirm-input" dir="ltr" placeholder="DELETE" class="w-full px-3 py-2 rounded-lg border border-red-300 dark:border-red-700 bg-white dark:bg-gray-800 text-sm font-mono text-gray-900 dark:text-white focus:outline-none">
+            <button type="button" onclick="confirmDeleteAccount()" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 rounded-lg text-xs transition" data-i18n="confirmDeleteBtn">Permanently Delete Account</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
   </main>
 
   <!-- ==================== JAVASCRIPT ==================== -->
@@ -1084,7 +1286,7 @@
         silenceAzanBtn: "Stop the azan", iHavePrayedBtn: "I Have Prayed", taskAlertHeader: "Task reminder",
         completeTaskBtn: "Complete task", snooze15Btn: "Snooze 15 min", dismissBtn: "Dismiss",
         backupBtn: "Backup & Restore", backupTitle: "Backup & Restore",
-        backupExplainer: "ABDO has no account and no cloud copy — your tasks, plans and adhkar live only on this device. Save a backup file now and then, so a lost phone or cleared browser never costs you your data.",
+        backupExplainer: "Download a portable backup file of your tasks, plans, and custom adhkar anytime — extra peace of mind alongside cloud sync.",
         backupCounts: "{tasks} tasks · {plans} plans on this device",
         exportBackupBtn: "Download backup file", importBackupBtn: "Restore from a backup file",
         restoreWarning: "Restoring replaces the data currently on this device (it does not merge). Download a backup first if you are unsure.",
@@ -1167,7 +1369,38 @@
         moveTo: "Move to", hijriLabel: "Hijri",
         alsoAddToMyDay: "Also add to My Day as a task",
         upcomingPlans: "Upcoming", nothingUpcoming: "Nothing coming up",
-        yearlyOverview: "Year", done: "Done", category: "Category"
+        yearlyOverview: "Year", done: "Done", category: "Category",
+        signInBtn: "Sign In", createAccountBtn: "Create Account",
+        guestModeLabel: "Guest Mode", guestModeSub: "Saved on this device only",
+        signInSyncBtn: "Sign In & Sync", syncedBadge: "Synced ✓",
+        syncingBadge: "Syncing…", syncOfflineBadge: "Offline — saved locally",
+        tierFree: "Free", tierPro: "Pro",
+        authWelcomeTitle: "Welcome to ABDO", authWelcomeSub: "Sync your tasks, plans, and adhkar across all your devices.",
+        continueGoogle: "Continue with Google", continueApple: "Continue with Apple",
+        orWithEmail: "or continue with email",
+        nameLabel: "Your Name", namePlaceholder: "Ahmed",
+        emailLabel: "Email Address", emailPlaceholder: "you@example.com",
+        passwordLabel: "Password", passwordPlaceholder: "At least 8 characters",
+        newPasswordLabel: "New Password", forgotPasswordLink: "Forgot password?",
+        noAccountYet: "New to ABDO?", haveAccountAlready: "Already have an account?",
+        verifyEmailTitle: "Verify Your Email", verifyEmailSub: "Enter the 6-digit code sent to",
+        codePlaceholder: "6-digit code", verifyAndSignInBtn: "Verify & Sign In",
+        resendCodeBtn: "Resend Code", backToSignIn: "Back to Sign In",
+        forgotTitle: "Reset Password", forgotSub: "Enter your email to receive a 6-digit reset code.",
+        sendResetCodeBtn: "Send Reset Code", resetSubmitBtn: "Save New Password",
+        accountSettingsTitle: "Account & Cloud Sync", syncNowBtn: "Sync Now",
+        signOutBtn: "Sign Out", deleteAccountBtn: "Delete Account",
+        deleteAccountWarn: "Permanently deletes your ABDO account and all cloud data. Type DELETE below to confirm.",
+        confirmDeleteBtn: "Permanently Delete Account",
+        authSignedInToast: "✅ Signed in & synced!", authSignedOutToast: "Signed out",
+        authCodeSentToast: "📧 6-digit code sent to your email", authAccountDeletedToast: "Account deleted",
+        oauthSoonHint: "This sign-in provider will be enabled once its client ID is configured.",
+        signOutOfflineConfirm: "You are offline. Unsynced changes on this device will be cleared on sign-out. Sign out anyway?",
+        qiblaBearingLabel: "Qibla Bearing", yourHeadingLabel: "Your Heading",
+        qiblaAlignedBadge: "🕋 Facing Qibla ✓",
+        compassSensorActive: "🧭 Live Magnetic Compass",
+        compassSensorRelative: "⚠️ Relative sensor — tap Calibrate or align N",
+        compassSensorManual: "👆 No compass sensor — drag dial to align N"
       },
       ar: {
         myDay: "يومي", prayerReminders: "مواقيت الصلاة", qiblaNavigator: "محدد القبلة",
@@ -1203,7 +1436,7 @@
         silenceAzanBtn: "إيقاف الأذان", iHavePrayedBtn: "أتممت الصلاة", taskAlertHeader: "تذكير بمهمة",
         completeTaskBtn: "إتمام المهمة", snooze15Btn: "تأجيل ١٥ دقيقة", dismissBtn: "إغلاق",
         backupBtn: "النسخ الاحتياطي والاستعادة", backupTitle: "النسخ الاحتياطي والاستعادة",
-        backupExplainer: "عبده بلا حساب وبلا نسخة سحابية — مهامك وخططك وأذكارك موجودة على هذا الجهاز فقط. احفظ ملف نسخة احتياطية من وقت لآخر حتى لا تفقد بياناتك إذا ضاع الهاتف أو مُسح المتصفح.",
+        backupExplainer: "نزّل ملف نسخة احتياطية لمهامك وخططك وأذكارك المخصصة في أي وقت — أمان إضافي إلى جانب المزامنة السحابية.",
         backupCounts: "{tasks} مهمة · {plans} خطة على هذا الجهاز",
         exportBackupBtn: "تنزيل ملف النسخة الاحتياطية", importBackupBtn: "استعادة من ملف نسخة احتياطية",
         restoreWarning: "الاستعادة تستبدل البيانات الموجودة على هذا الجهاز (ولا تدمجها). نزّل نسخة احتياطية أولاً إن لم تكن متأكداً.",
@@ -1287,7 +1520,38 @@
         moveTo: "نقل إلى", hijriLabel: "هجري",
         alsoAddToMyDay: "أضف أيضاً إلى يومي كمهمة",
         upcomingPlans: "القادمة", nothingUpcoming: "لا يوجد شيء قادم",
-        yearlyOverview: "السنة", done: "تم", category: "الفئة"
+        yearlyOverview: "السنة", done: "تم", category: "الفئة",
+        signInBtn: "تسجيل الدخول", createAccountBtn: "إنشاء حساب",
+        guestModeLabel: "وضع الزائر", guestModeSub: "محفوظ على هذا الجهاز فقط",
+        signInSyncBtn: "تسجيل الدخول والمزامنة", syncedBadge: "تمت المزامنة ✓",
+        syncingBadge: "جاري المزامنة…", syncOfflineBadge: "غير متصل — محفوظ محلياً",
+        tierFree: "مجاني", tierPro: "احترافي",
+        authWelcomeTitle: "مرحباً بك في عبده", authWelcomeSub: "زامن مهامك وخططك وأذكارك عبر جميع أجهزتك.",
+        continueGoogle: "المتابعة باستخدام Google", continueApple: "المتابعة باستخدام Apple",
+        orWithEmail: "أو المتابعة بالبريد الإلكتروني",
+        nameLabel: "الاسم", namePlaceholder: "أحمد",
+        emailLabel: "البريد الإلكتروني", emailPlaceholder: "you@example.com",
+        passwordLabel: "كلمة المرور", passwordPlaceholder: "8 أحرف على الأقل",
+        newPasswordLabel: "كلمة المرور الجديدة", forgotPasswordLink: "نسيت كلمة المرور؟",
+        noAccountYet: "جديد في عبده؟", haveAccountAlready: "لديك حساب بالفعل؟",
+        verifyEmailTitle: "تأكيد البريد الإلكتروني", verifyEmailSub: "أدخل الرمز المكون من 6 أرقام المرسل إلى",
+        codePlaceholder: "رمز من 6 أرقام", verifyAndSignInBtn: "تأكيد وتسجيل الدخول",
+        resendCodeBtn: "إعادة إرسال الرمز", backToSignIn: "العودة لتسجيل الدخول",
+        forgotTitle: "إعادة تعيين كلمة المرور", forgotSub: "أدخل بريدك الإلكتروني لاستلام رمز من 6 أرقام.",
+        sendResetCodeBtn: "إرسال رمز الاستعادة", resetSubmitBtn: "حفظ كلمة المرور الجديدة",
+        accountSettingsTitle: "الحساب والمزامنة السحابية", syncNowBtn: "مزامنة الآن",
+        signOutBtn: "تسجيل الخروج", deleteAccountBtn: "حذف الحساب نهائياً",
+        deleteAccountWarn: "سيتم حذف حسابك في عبده وجميع بياناتك السحابية نهائياً. اكتب DELETE بالأسفل للتأكيد.",
+        confirmDeleteBtn: "تأكيد حذف الحساب نهائياً",
+        authSignedInToast: "✅ تم تسجيل الدخول والمزامنة!", authSignedOutToast: "تم تسجيل الخروج",
+        authCodeSentToast: "📧 تم إرسال الرمز المكون من 6 أرقام إلى بريدك", authAccountDeletedToast: "تم حذف الحساب",
+        oauthSoonHint: "سيتم تفعيل خيار الدخول هذا فور إعداد معرف الخدمة.",
+        signOutOfflineConfirm: "أنت غير متصل بالإنترنت. التغييرات غير المتزامنة على هذا الجهاز ستُمسح عند الخروج. هل تريد المتابعة؟",
+        qiblaBearingLabel: "زاوية القبلة", yourHeadingLabel: "اتجاهك الحالي",
+        qiblaAlignedBadge: "🕋 باتجاه القبلة ✓",
+        compassSensorActive: "🧭 بوصلة مغناطيسية نشطة",
+        compassSensorRelative: "⚠️ مستشعر نسبي — اضغط معايرة أو حرك البوصلة",
+        compassSensorManual: "👆 لا يوجد مستشعر بوصلة — اسحب القرص يدوياً"
       }
     };
 
@@ -1528,7 +1792,7 @@
           try { localStorage.setItem(k, String(payload.data[k])); } catch (e) {}
         });
         showToast(i18n[currentLang].restoreDone || '✅ Backup restored. Reloading…', 'success');
-        setTimeout(() => { window.location.href = window.location.pathname + '?v=54&t=' + Date.now(); }, 900);
+        setTimeout(() => { window.location.href = window.location.pathname + '?v=58&t=' + Date.now(); }, 900);
       };
       reader.onerror = () => showToast('❌ ' + (i18n[currentLang].restoreInvalid || 'That file is not an ABDO backup.'), 'error');
       reader.readAsText(file);
@@ -2019,11 +2283,12 @@
       updateBackupHint();
       populatePlannerYearSelect();
       showInstallButtonAlways();
+      initCloudAuthAndSync();
     });
 
     function checkForAppUpdate() {
       showToast(i18n[currentLang].checkingUpdateToast || '🔄 Checking for updates & reloading...', 'info');
-      const go = () => { window.location.href = window.location.pathname + '?v=54&t=' + Date.now(); };
+      const go = () => { window.location.href = window.location.pathname + '?v=58&t=' + Date.now(); };
       const wipe = (typeof caches !== 'undefined')
         ? caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k)))).catch(() => {})
         : Promise.resolve();
@@ -2234,6 +2499,8 @@
       if (document.getElementById('calendar-view') && !document.getElementById('calendar-view').classList.contains('hidden')) {
         renderOccasionsCalendar();
       }
+      if (typeof updateAuthUiState === 'function') updateAuthUiState();
+      if (typeof renderCompassSensorStatus === 'function') renderCompassSensorStatus();
     }
     function appDisplayName(l) { return (l === 'ar') ? 'عبده' : 'ABDO'; }
     function applyLanguage(lang) {
@@ -2268,8 +2535,14 @@
       const bModal = document.getElementById('backup-modal');
       const azAlertModal = document.getElementById('azan-alert-modal');
       const pModal = document.getElementById('plan-modal');
+      const authMod = document.getElementById('auth-modal');
+      const accMod = document.getElementById('account-modal');
 
-      if (qReader && !qReader.classList.contains('hidden')) {
+      if (authMod && !authMod.classList.contains('hidden')) {
+        closeAuthModal();
+      } else if (accMod && !accMod.classList.contains('hidden')) {
+        closeAccountModal();
+      } else if (qReader && !qReader.classList.contains('hidden')) {
         closeQuranReader();
       } else if (dReader && !dReader.classList.contains('hidden')) {
         closeDhikrReader();
@@ -2302,8 +2575,7 @@
       document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
       const target = document.getElementById(viewId);
       if (target) target.classList.remove('hidden');
-      document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
-      if (btn) btn.classList.add('active');
+      document.querySelectorAll('.nav-item').forEach(el => el.classList.toggle('active', el.getAttribute('data-view') === viewId || el === btn));
       document.querySelectorAll('.bnav-item').forEach(el => el.classList.toggle('active', el.getAttribute('data-view') === viewId));
       if (sidebarOpen) toggleSidebar();
       if (viewId === 'prayers-view') { initCompass(); if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => onLocationFix(p.coords.latitude, p.coords.longitude), () => {}); }
@@ -2566,12 +2838,15 @@
       return formatDate(d);
     }
     function deleteTask(i) {
-      const task = tasks[i]; tasks.splice(i, 1);
+      const task = tasks[i];
+      if (task && task.id) recordSyncDelete('task', task.id);
+      tasks.splice(i, 1);
       localStorage.setItem('alfatore_tasks', JSON.stringify(tasks));
       renderActiveSmartList();
     }
     function clearCompleted() {
       const deleted = tasks.filter(t => t.done || t.status === 'cancelled');
+      deleted.forEach(t => { if (t && t.id) recordSyncDelete('task', t.id); });
       tasks = tasks.filter(t => !t.done && t.status !== 'cancelled');
       localStorage.setItem('alfatore_tasks', JSON.stringify(tasks));
       renderActiveSmartList(); showToast('🧹 Cleared!', 'info');
@@ -2799,9 +3074,10 @@
       const marker = document.getElementById('qibla-marker');
       if (marker) {
         marker.classList.remove('hidden');
-        marker.innerHTML = '<div style="width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:16px solid #16a34a;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.3));"></div>';
-        marker.style.transform = `rotate(${qiblaAngle}deg) translateY(-110px)`;
+        marker.innerHTML = '<div style="position:relative;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-114px);"><span style="font-size:16px;line-height:1;margin-bottom:2px;">🕋</span><div style="width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:14px solid #059669;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.3));"></div><div style="width:2px;height:68px;background:linear-gradient(to bottom,#059669,transparent);"></div></div>';
+        marker.style.transform = `rotate(${qiblaAngle}deg)`;
       }
+      if (typeof updateCompass === 'function') updateCompass();
     }
 
     // ===== CLOCK & ALARM =====
@@ -3670,6 +3946,7 @@
       showToast(i18n[currentLang].customDuaSaved || '✅ Custom Dhikr saved!', 'success');
     }
     function deleteCustomDua(id) {
+      if (id) recordSyncDelete('lib', id);
       customLibraryItems = customLibraryItems.filter(x => x.id !== id);
       localStorage.setItem('alfaz_custom_lib', JSON.stringify(customLibraryItems));
       renderLibrary();
@@ -5133,6 +5410,7 @@
             localStorage.setItem('alfatore_tasks', JSON.stringify(tasks));
           }
         } else if (hasLinked) {
+          (tasks || []).filter(x => x.plan_id === plan.id).forEach(x => { if (x && x.id) recordSyncDelete('task', x.id); });
           tasks = (tasks || []).filter(x => x.plan_id !== plan.id);
           localStorage.setItem('alfatore_tasks', JSON.stringify(tasks));
         }
@@ -5161,9 +5439,11 @@
     }
     function deletePlan(id) {
       if (!id) return;
+      recordSyncDelete('plan', id);
       try {
         const linked = (tasks || []).filter(x => x.plan_id === id);
         if (linked.length) {
+          linked.forEach(x => { if (x && x.id) recordSyncDelete('task', x.id); });
           tasks = (tasks || []).filter(x => x.plan_id !== id);
           localStorage.setItem('alfatore_tasks', JSON.stringify(tasks));
         renderActiveSmartList();
@@ -5257,11 +5537,40 @@
       list.parentNode.insertBefore(bar, list);
     }
 
+    function openDateTimePicker(idOrEl) {
+      const el = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl;
+      if (!el) return;
+      try { el.focus(); } catch (e) {}
+      if (typeof el.showPicker === 'function') {
+        try { el.showPicker(); } catch (e) {}
+      }
+    }
+
     // ===== COMPASS =====
     let compassHeading = 0, dragStartX = null, dragStartAngle = null, compassInitDone = false, compassSensorAbsolute = false;
+    let compassSensorMode = 'manual';
+    let compassDialCssDeg = null;
+    let qiblaWasAligned = false;
+
+    function renderCompassSensorStatus() {
+      const el = document.getElementById('compass-sensor-status');
+      if (!el) return;
+      const t = i18n[currentLang] || i18n.en;
+      if (compassSensorMode === 'absolute') {
+        el.textContent = t.compassSensorActive;
+        el.className = 'mt-3 text-xs font-semibold text-emerald-600 dark:text-emerald-400 text-center';
+      } else if (compassSensorMode === 'relative') {
+        el.textContent = t.compassSensorRelative;
+        el.className = 'mt-3 text-xs font-medium text-amber-600 dark:text-amber-400 text-center';
+      } else {
+        el.textContent = t.compassSensorManual;
+        el.className = 'mt-3 text-xs font-medium text-gray-500 dark:text-gray-400 text-center';
+      }
+    }
 
     function initCompass() {
       const dial = document.getElementById('compass-dial');
+      renderCompassSensorStatus();
       if (!dial || compassInitDone) return;
       compassInitDone = true;
 
@@ -5269,12 +5578,14 @@
       dial.addEventListener('touchstart', dragStart, {passive:false});
 
       if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-        console.log('Compass: iOS permission required on button tap');
+        renderCompassSensorStatus();
       } else {
-        window.addEventListener('deviceorientationabsolute', handleOrientation, true);
+        if ('ondeviceorientationabsolute' in window) {
+          window.addEventListener('deviceorientationabsolute', handleAbsoluteOrientation, true);
+        }
         window.addEventListener('deviceorientation', handleOrientation, true);
-        console.log('Compass: listening to deviceorientation / deviceorientationabsolute');
       }
+      updateCompass();
     }
 
     function dragStart(e) {
@@ -5290,8 +5601,8 @@
       if (dragStartX === null) return;
       e.preventDefault();
       const x = e.touches ? e.touches[0].clientX : e.clientX;
-      compassHeading = dragStartAngle + (x - dragStartX);
-      updateCompass();
+      compassHeading = ((dragStartAngle - (x - dragStartX) * 0.8) % 360 + 360) % 360;
+      updateCompass(true);
     }
     function dragEnd() {
       dragStartX = null;
@@ -5302,6 +5613,8 @@
     }
 
     function requestDeviceOrientation() {
+      compassSensorAbsolute = false;
+      compassDialCssDeg = null;
       if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
         DeviceOrientationEvent.requestPermission().then(p => {
           if (p === 'granted') {
@@ -5312,54 +5625,912 @@
           }
         }).catch(() => showToast('⚠️ Compass permission denied','error'));
       } else {
-        window.addEventListener('deviceorientationabsolute', handleOrientation, true);
+        if ('ondeviceorientationabsolute' in window) {
+          window.addEventListener('deviceorientationabsolute', handleAbsoluteOrientation, true);
+        }
         window.addEventListener('deviceorientation', handleOrientation, true);
         showToast('🧭 Compass active!','success');
       }
     }
 
-    let currentDisplayHeading = null;
-
-    function getTiltCompensatedHeading(alpha, beta, gamma) {
-      if (alpha === null || beta === null || gamma === null) return (360 - (alpha || 0)) % 360;
-      const degToRad = Math.PI / 180;
-      const _alpha = alpha * degToRad;
-      const _beta = beta * degToRad;
-      const _gamma = gamma * degToRad;
-      const cA = Math.cos(_alpha), sA = Math.sin(_alpha);
-      const cB = Math.cos(_beta), sB = Math.sin(_beta);
-      const cG = Math.cos(_gamma), sG = Math.sin(_gamma);
-      const rA = -cA * sG - sA * sB * cG;
-      const rB = -sA * sG + cA * sB * cG;
-      let heading = Math.atan2(rA, rB) * (180 / Math.PI);
-      if (heading < 0) heading += 360;
-      return heading % 360;
+    function getScreenOrientationAngle() {
+      try {
+        if (screen.orientation && typeof screen.orientation.angle === 'number') return screen.orientation.angle;
+        if (typeof window.orientation === 'number') return window.orientation;
+      } catch (e) {}
+      return 0;
     }
 
-    function smoothAngle(oldAngle, newAngle, factor = 0.2) {
-      if (oldAngle === null || isNaN(oldAngle)) return newAngle;
-      let diff = ((newAngle - oldAngle + 540) % 360) - 180;
-      return (oldAngle + diff * factor + 360) % 360;
+    function getTiltCompensatedHeading(alpha, beta, gamma) {
+      if (alpha === null || alpha === undefined) return null;
+      const degToRad = Math.PI / 180;
+      const a = alpha * degToRad;
+      const b = (beta || 0) * degToRad;
+      const g = (gamma || 0) * degToRad;
+      const cA = Math.cos(a), sA = Math.sin(a);
+      const cB = Math.cos(b), sB = Math.sin(b);
+      const cG = Math.cos(g), sG = Math.sin(g);
+
+      const ey = -sA * cB;
+      const ny = cA * cB;
+      const ez = -cA * sG - sA * sB * cG;
+      const nz = -sA * sG + cA * sB * cG;
+
+      const absBeta = Math.abs(beta || 0);
+      let east = ey, north = ny;
+      if (absBeta >= 80) {
+        east = ez;
+        north = nz;
+      } else if (absBeta > 65) {
+        const w = (absBeta - 65) / 15;
+        const ly = Math.hypot(ey, ny) || 1;
+        const lz = Math.hypot(ez, nz) || 1;
+        east = (1 - w) * (ey / ly) + w * (ez / lz);
+        north = (1 - w) * (ny / ly) + w * (nz / lz);
+      }
+
+      if (Math.hypot(east, north) < 1e-4) return null;
+      let heading = Math.atan2(east, north) * (180 / Math.PI);
+      heading = (heading + getScreenOrientationAngle() + 360) % 360;
+      return heading;
+    }
+
+    function handleAbsoluteOrientation(e) {
+      if (!e || e.alpha === null || e.alpha === undefined) return;
+      compassSensorAbsolute = true;
+      if (compassSensorMode !== 'absolute') {
+        compassSensorMode = 'absolute';
+        renderCompassSensorStatus();
+      }
+      const h = getTiltCompensatedHeading(e.alpha, e.beta, e.gamma);
+      if (h !== null && !isNaN(h)) {
+        compassHeading = h;
+        updateCompass(false);
+      }
     }
 
     function handleOrientation(e) {
-      let heading = null;
-      if (e.webkitCompassHeading !== undefined && e.webkitCompassHeading !== null) {
-        heading = e.webkitCompassHeading;
-      } else if (e.alpha !== null && e.alpha !== undefined) {
-        heading = getTiltCompensatedHeading(e.alpha, e.beta || 0, e.gamma || 0);
+      if (!e) return;
+      if (e.webkitCompassHeading !== undefined && e.webkitCompassHeading !== null && !isNaN(e.webkitCompassHeading)) {
+        compassSensorAbsolute = true;
+        if (compassSensorMode !== 'absolute') {
+          compassSensorMode = 'absolute';
+          renderCompassSensorStatus();
+        }
+        compassHeading = (e.webkitCompassHeading + getScreenOrientationAngle() + 360) % 360;
+        updateCompass(false);
+        return;
       }
-      if (heading !== null && !isNaN(heading)) {
-        compassHeading = heading;
-        updateCompass();
+      if (e.absolute === true) {
+        handleAbsoluteOrientation(e);
+        return;
+      }
+      if (compassSensorAbsolute) return;
+      if (e.alpha === null || e.alpha === undefined) return;
+      if (compassSensorMode !== 'relative') {
+        compassSensorMode = 'relative';
+        renderCompassSensorStatus();
+      }
+      const h = getTiltCompensatedHeading(e.alpha, e.beta, e.gamma);
+      if (h !== null && !isNaN(h)) {
+        compassHeading = h;
+        updateCompass(false);
       }
     }
 
-    function updateCompass() {
+    function updateCompass(instant) {
       const dial = document.getElementById('compass-dial');
       if (!dial) return;
-      currentDisplayHeading = smoothAngle(currentDisplayHeading, compassHeading, 0.2);
-      dial.style.transform = `rotate(${currentDisplayHeading}deg)`;
+      const targetDeg = -compassHeading;
+      if (compassDialCssDeg === null || isNaN(compassDialCssDeg) || instant) {
+        compassDialCssDeg = targetDeg;
+      } else {
+        const diff = (((targetDeg - compassDialCssDeg) % 360) + 540) % 360 - 180;
+        compassDialCssDeg += diff * 0.25;
+      }
+      dial.style.transform = `rotate(${compassDialCssDeg.toFixed(2)}deg)`;
+
+      const shownHeading = ((Math.round(-compassDialCssDeg) % 360) + 360) % 360;
+      const hEl = document.getElementById('compass-heading-text');
+      if (hEl) hEl.textContent = `${shownHeading}°`;
+
+      const ring = document.getElementById('compass-outer-ring');
+      const pill = document.getElementById('qibla-aligned-pill');
+      if (userLat !== null || qiblaAngle > 0) {
+        const errDeg = Math.abs((((shownHeading - qiblaAngle) % 360) + 540) % 360 - 180);
+        const aligned = errDeg <= 5;
+        if (pill) pill.classList.toggle('hidden', !aligned);
+        if (ring) {
+          ring.classList.toggle('border-emerald-500', aligned);
+          ring.classList.toggle('dark:border-emerald-500', aligned);
+          ring.classList.toggle('border-gray-200', !aligned);
+          ring.classList.toggle('dark:border-gray-600', !aligned);
+        }
+        if (aligned && !qiblaWasAligned) {
+          vibrate(40);
+        }
+        qiblaWasAligned = aligned;
+      }
+    }
+
+    const AUTH_TOKEN_KEY = 'alfaz_auth_token';
+    const AUTH_USER_KEY = 'alfaz_auth_user';
+    const DATA_OWNER_KEY = 'alfaz_data_owner';
+    const SYNC_SINCE_KEY = 'alfaz_sync_since';
+    const SYNC_TOMB_KEY = 'alfaz_sync_tombstones';
+    const SYNC_FP_KEY = 'alfaz_sync_fp';
+    const SYNC_KV_META_KEY = 'alfaz_sync_kv_meta';
+    const SYNC_KV_KEYS = [
+      'alfatore_lang', 'alfatore_darkmode', 'alfaz_tone_adhkar', 'alfaz_tone_task',
+      'alfaz_quran_bookmark', 'alfaz_quran_audio_pos', 'alfatore_smartlist',
+      'alfaz_planner_view', 'alfaz_azan_sound'
+    ];
+
+    let authToken = '';
+    let authUser = null;
+    let authMode = 'login';
+    let authPendingEmail = '';
+    let authBusy = false;
+    let syncInFlight = false;
+    let syncTimer = null;
+    let syncApplyingRemote = false;
+    let syncStatusState = 'synced';
+    let abdoApiConfig = {
+      url: 'abdo-api.php',
+      remoteUrl: 'https://abdoapp.com/abdo-api.php',
+      googleClientId: '',
+      appleClientId: '',
+      appleRedirectURI: 'https://abdoapp.com/'
+    };
+
+    (function installSyncStorageHook() {
+      try {
+        const origSet = Storage.prototype.setItem;
+        Storage.prototype.setItem = function(k, v) {
+          origSet.call(this, k, v);
+          if (this !== window.localStorage || syncApplyingRemote) return;
+          if (SYNC_KV_KEYS.indexOf(k) > -1) {
+            try {
+              const meta = JSON.parse(origSet ? (localStorage.getItem(SYNC_KV_META_KEY) || '{}') : '{}') || {};
+              meta[k] = Date.now();
+              origSet.call(window.localStorage, SYNC_KV_META_KEY, JSON.stringify(meta));
+            } catch (e) {}
+            scheduleCloudSync();
+          } else if (k === 'alfatore_tasks' || k === 'alfaz_plans' || k === 'alfaz_custom_lib') {
+            scheduleCloudSync();
+          }
+        };
+      } catch (e) {}
+    })();
+
+    function resolveApiEndpoint() {
+      const h = (window.location && window.location.hostname) || '';
+      if (h === 'abdoapp.com' || h === 'www.abdoapp.com') return abdoApiConfig.url || 'abdo-api.php';
+      if (window.location.protocol === 'capacitor:' || window.location.protocol === 'file:' || h === 'localhost') {
+        return abdoApiConfig.remoteUrl || 'https://abdoapp.com/abdo-api.php';
+      }
+      return abdoApiConfig.url || 'abdo-api.php';
+    }
+
+    async function abdoApiCall(action, payload = {}, useAuth = true) {
+      const headers = { 'Content-Type': 'application/json' };
+      if (useAuth && authToken) headers['Authorization'] = 'Bearer ' + authToken;
+      const body = Object.assign({}, payload, { action: action });
+      const res = await fetch(resolveApiEndpoint(), {
+        method: 'POST',
+        headers: headers,
+        body: JSON.stringify(body)
+      });
+      const json = await res.json().catch(() => ({ ok: false, error: 'Invalid server response' }));
+      if (!res.ok || !json.ok) {
+        if (res.status === 401 && useAuth && authToken && action !== 'login') {
+          clearAuthStateOnly();
+          updateAuthUiState();
+        }
+        const err = new Error(json.error || ('Request failed (' + res.status + ')'));
+        err.code = json.error_code || 'error';
+        err.data = json;
+        throw err;
+      }
+      return json;
+    }
+
+    function getDeviceLabel() {
+      const ua = navigator.userAgent || '';
+      if (/iPhone|iPad|iPod/i.test(ua)) return 'iOS';
+      if (/Android/i.test(ua)) return 'Android';
+      if (/Mac/i.test(ua)) return 'Mac';
+      if (/Win/i.test(ua)) return 'Windows';
+      return 'Web';
+    }
+
+    function recordSyncDelete(kind, id) {
+      if (!authToken || !id) return;
+      try {
+        const list = JSON.parse(localStorage.getItem(SYNC_TOMB_KEY) || '[]') || [];
+        list.push({ kind: kind, id: String(id), deleted_ms: Date.now() });
+        if (list.length > 1500) list.splice(0, list.length - 1500);
+        syncApplyingRemote = true;
+        localStorage.setItem(SYNC_TOMB_KEY, JSON.stringify(list));
+        syncApplyingRemote = false;
+      } catch (e) { syncApplyingRemote = false; }
+      scheduleCloudSync();
+    }
+
+    function itemFingerprint(obj) {
+      if (!obj || typeof obj !== 'object') return '';
+      const copy = {};
+      Object.keys(obj).sort().forEach(k => {
+        if (k !== 'updated_ms') copy[k] = obj[k];
+      });
+      return JSON.stringify(copy);
+    }
+
+    function stampCollectionChanges(arr, prefix, fpMap, sinceMs, nowMs) {
+      const out = [];
+      let mutated = false;
+      (arr || []).forEach(item => {
+        if (!item || typeof item !== 'object') return;
+        if (!item.id) { item.id = newLocalId(prefix); mutated = true; }
+        const key = prefix + ':' + item.id;
+        const fp = itemFingerprint(item);
+        if (fpMap[key] !== fp) {
+          item.updated_ms = nowMs;
+          fpMap[key] = fp;
+          mutated = true;
+        } else if (!item.updated_ms) {
+          item.updated_ms = nowMs;
+          mutated = true;
+        }
+        if (sinceMs === 0 || (item.updated_ms || 0) > sinceMs) {
+          out.push(item);
+        }
+      });
+      return { delta: out, mutated: mutated };
+    }
+
+    function scheduleCloudSync() {
+      if (!authToken) return;
+      if (!navigator.onLine) {
+        syncStatusState = 'offline';
+        updateAuthUiState();
+        return;
+      }
+      if (syncTimer) clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => { syncCloudNow(false); }, 1200);
+    }
+
+    async function syncCloudNow(manualToast) {
+      if (!authToken || syncInFlight) return;
+      if (!navigator.onLine) {
+        syncStatusState = 'offline';
+        updateAuthUiState();
+        if (manualToast) showToast(i18n[currentLang].syncOfflineBadge, 'info');
+        return;
+      }
+      syncInFlight = true;
+      syncStatusState = 'syncing';
+      updateAuthUiState();
+
+      try {
+        const sinceMs = parseInt(localStorage.getItem(SYNC_SINCE_KEY) || '0', 10) || 0;
+        const nowMs = Date.now();
+        let fpMap = {};
+        try { fpMap = JSON.parse(localStorage.getItem(SYNC_FP_KEY) || '{}') || {}; } catch (e) {}
+
+        const tRes = stampCollectionChanges(tasks, 't', fpMap, sinceMs, nowMs);
+        const pRes = stampCollectionChanges(userPlans, 'p', fpMap, sinceMs, nowMs);
+        const lRes = stampCollectionChanges(customLibraryItems, 'c', fpMap, sinceMs, nowMs);
+
+        let tombs = [];
+        try { tombs = JSON.parse(localStorage.getItem(SYNC_TOMB_KEY) || '[]') || []; } catch (e) {}
+
+        let kvMeta = {};
+        try { kvMeta = JSON.parse(localStorage.getItem(SYNC_KV_META_KEY) || '{}') || {}; } catch (e) {}
+        const kvOut = {};
+        SYNC_KV_KEYS.forEach(k => {
+          const val = localStorage.getItem(k);
+          if (val === null) return;
+          const ums = kvMeta[k] || (sinceMs === 0 ? nowMs : 0);
+          if (sinceMs === 0 || ums > sinceMs) {
+            kvOut[k] = { v: val, updated_ms: ums || nowMs };
+          }
+        });
+
+        const resp = await abdoApiCall('sync', {
+          since_ms: sinceMs,
+          tasks: tRes.delta,
+          plans: pRes.delta,
+          custom_lib: lRes.delta,
+          deleted: tombs,
+          kv: kvOut
+        });
+
+        syncApplyingRemote = true;
+        try {
+          tasks = mergeSyncedArray(tasks, resp.tasks || [], (resp.deleted || []).filter(d => d.kind === 'task'), 't', fpMap);
+          userPlans = mergeSyncedArray(userPlans, resp.plans || [], (resp.deleted || []).filter(d => d.kind === 'plan'), 'p', fpMap);
+          customLibraryItems = mergeSyncedArray(customLibraryItems, resp.custom_lib || [], (resp.deleted || []).filter(d => d.kind === 'lib'), 'c', fpMap);
+
+          localStorage.setItem('alfatore_tasks', JSON.stringify(tasks));
+          localStorage.setItem('alfaz_plans', JSON.stringify(userPlans));
+          localStorage.setItem('alfaz_custom_lib', JSON.stringify(customLibraryItems));
+
+          const rKv = resp.kv || {};
+          Object.keys(rKv).forEach(k => {
+            if (SYNC_KV_KEYS.indexOf(k) === -1) return;
+            const entry = rKv[k];
+            if (!entry || typeof entry.v !== 'string') return;
+            const localMs = kvMeta[k] || 0;
+            if ((entry.updated_ms || 0) >= localMs) {
+              localStorage.setItem(k, entry.v);
+              kvMeta[k] = entry.updated_ms || resp.server_ms;
+            }
+          });
+          localStorage.setItem(SYNC_KV_META_KEY, JSON.stringify(kvMeta));
+          localStorage.setItem(SYNC_FP_KEY, JSON.stringify(fpMap));
+          localStorage.setItem(SYNC_SINCE_KEY, String(resp.server_ms || nowMs));
+          localStorage.setItem(SYNC_TOMB_KEY, '[]');
+
+          if (resp.user) {
+            authUser = resp.user;
+            localStorage.setItem(AUTH_USER_KEY, JSON.stringify(authUser));
+            localStorage.setItem(DATA_OWNER_KEY, authUser.uid);
+            window.currentUser = { id: authUser.uid, email: authUser.email, name: authUser.name, tier: authUser.tier };
+          }
+        } finally {
+          syncApplyingRemote = false;
+        }
+
+        refreshUiAfterRemoteSync();
+        syncStatusState = 'synced';
+        updateAuthUiState();
+        if (manualToast) showToast(i18n[currentLang].syncedBadge, 'success');
+      } catch (err) {
+        syncStatusState = navigator.onLine ? 'synced' : 'offline';
+        updateAuthUiState();
+        if (manualToast) showToast('⚠️ ' + (err.message || 'Sync error'), 'error');
+      } finally {
+        syncInFlight = false;
+      }
+    }
+
+    function mergeSyncedArray(localArr, remoteItems, deletedList, prefix, fpMap) {
+      const map = new Map();
+      (localArr || []).forEach(it => { if (it && it.id) map.set(it.id, it); });
+      (deletedList || []).forEach(d => {
+        const cur = map.get(d.id);
+        if (cur && (cur.updated_ms || 0) <= (d.deleted_ms || 0)) {
+          map.delete(d.id);
+          delete fpMap[prefix + ':' + d.id];
+        }
+      });
+      (remoteItems || []).forEach(rt => {
+        if (!rt || !rt.id) return;
+        const cur = map.get(rt.id);
+        if (!cur || (rt.updated_ms || 0) >= (cur.updated_ms || 0)) {
+          map.set(rt.id, rt);
+          fpMap[prefix + ':' + rt.id] = itemFingerprint(rt);
+        }
+      });
+      return Array.from(map.values());
+    }
+
+    function refreshUiAfterRemoteSync() {
+      try {
+        const savedLang = localStorage.getItem('alfatore_lang');
+        if (savedLang && savedLang !== currentLang && (savedLang === 'en' || savedLang === 'ar')) {
+          currentLang = savedLang;
+          const lsEl = document.getElementById('lang-select');
+          if (lsEl) lsEl.value = currentLang;
+          applyLanguage(currentLang);
+        }
+        loadDarkMode();
+        updateBookmarkBar();
+        renderActiveSmartList();
+        if (document.getElementById('library-view') && !document.getElementById('library-view').classList.contains('hidden')) {
+          renderLibrary(currentLibCategory || 'all');
+        }
+        if (document.getElementById('calendar-view') && !document.getElementById('calendar-view').classList.contains('hidden')) {
+          renderOccasionsCalendar();
+        }
+        updateBackupHint();
+      } catch (e) {}
+    }
+
+    function initCloudAuthAndSync() {
+      try {
+        authToken = localStorage.getItem(AUTH_TOKEN_KEY) || '';
+        authUser = JSON.parse(localStorage.getItem(AUTH_USER_KEY) || 'null');
+      } catch (e) {
+        authToken = '';
+        authUser = null;
+      }
+      if (authToken && authUser && authUser.uid) {
+        window.currentUser = { id: authUser.uid, email: authUser.email, name: authUser.name, tier: authUser.tier };
+      } else {
+        window.currentUser = null;
+      }
+      updateAuthUiState();
+      loadAuthProviderConfig();
+
+      window.addEventListener('online', () => {
+        if (authToken) syncCloudNow(false);
+      });
+      window.addEventListener('offline', () => {
+        if (authToken) { syncStatusState = 'offline'; updateAuthUiState(); }
+      });
+
+      if (authToken) {
+        setTimeout(() => { syncCloudNow(false); }, 600);
+      }
+    }
+
+    function loadAuthProviderConfig() {
+      fetch('site-config.json').then(r => r.ok ? r.json() : null).then(cfg => {
+        if (cfg && cfg.api) {
+          abdoApiConfig = Object.assign(abdoApiConfig, cfg.api);
+        }
+      }).catch(() => {}).finally(() => {
+        if (!navigator.onLine) return;
+        fetch(resolveApiEndpoint() + '?action=health').then(r => r.ok ? r.json() : null).then(h => {
+          if (!h || !h.ok) return;
+          if (h.google_client_id && !abdoApiConfig.googleClientId) abdoApiConfig.googleClientId = h.google_client_id;
+          if (h.apple_client_id && !abdoApiConfig.appleClientId) abdoApiConfig.appleClientId = h.apple_client_id;
+        }).catch(() => {});
+      });
+    }
+
+    function updateAuthUiState() {
+      const t = i18n[currentLang] || i18n.en;
+      const guestCard = document.getElementById('sidebar-guest-card');
+      const userCard = document.getElementById('sidebar-user-card');
+      const topPill = document.getElementById('top-auth-pill');
+      const topIcon = document.getElementById('top-auth-pill-icon');
+      const topLbl = document.getElementById('top-auth-pill-label');
+
+      const syncText = syncStatusState === 'syncing' ? t.syncingBadge : (syncStatusState === 'offline' ? t.syncOfflineBadge : t.syncedBadge);
+
+      if (authToken && authUser) {
+        if (guestCard) guestCard.classList.add('hidden');
+        if (userCard) userCard.classList.remove('hidden');
+
+        const initial = String(authUser.name || authUser.email || 'A').trim().charAt(0).toUpperCase();
+        const isPro = authUser.tier && authUser.tier !== 'free';
+        const tierLabel = isPro ? t.tierPro : t.tierFree;
+
+        ['sidebar-user-avatar', 'acc-modal-avatar'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = initial; });
+        ['sidebar-user-name', 'acc-modal-name'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = authUser.name || authUser.email; });
+        ['sidebar-user-email', 'acc-modal-email'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = authUser.email || ''; });
+        ['sidebar-user-tier', 'acc-modal-tier'].forEach(id => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.textContent = tierLabel;
+          el.className = isPro
+            ? 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300'
+            : 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300';
+        });
+        ['sidebar-sync-status', 'acc-modal-sync'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = syncText;
+        });
+
+        if (topPill) {
+          topPill.className = 'px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700 transition flex items-center gap-1.5';
+        }
+        if (topIcon) topIcon.className = syncStatusState === 'syncing' ? 'fas fa-sync fa-spin text-[11px]' : 'fas fa-cloud-check fas fa-check-circle text-[11px]';
+        if (topLbl) topLbl.textContent = authUser.name || syncText;
+      } else {
+        if (guestCard) guestCard.classList.remove('hidden');
+        if (userCard) userCard.classList.add('hidden');
+        if (topPill) {
+          topPill.className = 'px-3 py-1.5 rounded-full text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition flex items-center gap-1.5';
+        }
+        if (topIcon) topIcon.className = 'fas fa-user-check text-[11px]';
+        if (topLbl) topLbl.textContent = t.signInBtn;
+      }
+    }
+
+    function onTopAuthPillClick() {
+      if (authToken && authUser) openAccountModal();
+      else openAuthModal('login');
+    }
+
+    function setAuthError(msg) {
+      const box = document.getElementById('auth-error-box');
+      if (!box) return;
+      if (!msg) {
+        box.textContent = '';
+        box.classList.add('hidden');
+      } else {
+        box.textContent = msg;
+        box.classList.remove('hidden');
+      }
+    }
+
+    function openAuthModal(mode = 'login') {
+      if (sidebarOpen) toggleSidebar();
+      switchAuthMode(mode);
+      const mod = document.getElementById('auth-modal');
+      if (mod) {
+        mod.classList.remove('hidden');
+        pushMobileHistoryState('auth-modal');
+      }
+    }
+
+    function closeAuthModal() {
+      const mod = document.getElementById('auth-modal');
+      if (mod) mod.classList.add('hidden');
+      setAuthError('');
+    }
+
+    function openAccountModal() {
+      if (!authToken || !authUser) { openAuthModal('login'); return; }
+      if (sidebarOpen) toggleSidebar();
+      updateAuthUiState();
+      const delBox = document.getElementById('delete-account-box');
+      if (delBox) delBox.classList.add('hidden');
+      const delInp = document.getElementById('delete-confirm-input');
+      if (delInp) delInp.value = '';
+      const mod = document.getElementById('account-modal');
+      if (mod) {
+        mod.classList.remove('hidden');
+        pushMobileHistoryState('account-modal');
+      }
+    }
+
+    function closeAccountModal() {
+      const mod = document.getElementById('account-modal');
+      if (mod) mod.classList.add('hidden');
+    }
+
+    function toggleAuthPassVis() {
+      const inp = document.getElementById('auth-password');
+      const eye = document.getElementById('auth-pass-eye');
+      if (!inp) return;
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      if (eye) eye.className = show ? 'fas fa-eye-slash' : 'fas fa-eye';
+    }
+
+    function toggleLoginRegister() {
+      switchAuthMode(authMode === 'login' ? 'register' : 'login');
+    }
+
+    function switchAuthMode(mode) {
+      authMode = mode;
+      setAuthError('');
+      const t = i18n[currentLang] || i18n.en;
+      const heading = document.getElementById('auth-modal-heading');
+      const sub = document.getElementById('auth-modal-sub');
+      const oauthSec = document.getElementById('auth-oauth-section');
+      const nameWrap = document.getElementById('auth-name-wrap');
+      const emailWrap = document.getElementById('auth-email-wrap');
+      const codeWrap = document.getElementById('auth-code-wrap');
+      const passWrap = document.getElementById('auth-pass-wrap');
+      const passLbl = document.getElementById('auth-pass-label');
+      const forgotLink = document.getElementById('auth-forgot-link');
+      const submitLbl = document.getElementById('auth-submit-label');
+      const resendRow = document.getElementById('auth-resend-row');
+      const switchRow = document.getElementById('auth-switch-row');
+      const switchPrompt = document.getElementById('auth-switch-prompt');
+      const switchBtn = document.getElementById('auth-switch-btn');
+      const codeEmail = document.getElementById('auth-code-email');
+
+      if (mode === 'login') {
+        if (heading) heading.textContent = t.authWelcomeTitle;
+        if (sub) { sub.textContent = t.authWelcomeSub; sub.classList.remove('hidden'); }
+        if (oauthSec) oauthSec.classList.remove('hidden');
+        if (nameWrap) nameWrap.classList.add('hidden');
+        if (emailWrap) emailWrap.classList.remove('hidden');
+        if (codeWrap) codeWrap.classList.add('hidden');
+        if (passWrap) passWrap.classList.remove('hidden');
+        if (passLbl) passLbl.textContent = t.passwordLabel;
+        if (forgotLink) forgotLink.classList.remove('hidden');
+        if (submitLbl) submitLbl.textContent = t.signInBtn;
+        if (resendRow) resendRow.classList.add('hidden');
+        if (switchRow) switchRow.classList.remove('hidden');
+        if (switchPrompt) switchPrompt.textContent = t.noAccountYet;
+        if (switchBtn) switchBtn.textContent = t.createAccountBtn;
+      } else if (mode === 'register') {
+        if (heading) heading.textContent = t.createAccountBtn;
+        if (sub) { sub.textContent = t.authWelcomeSub; sub.classList.remove('hidden'); }
+        if (oauthSec) oauthSec.classList.remove('hidden');
+        if (nameWrap) nameWrap.classList.remove('hidden');
+        if (emailWrap) emailWrap.classList.remove('hidden');
+        if (codeWrap) codeWrap.classList.add('hidden');
+        if (passWrap) passWrap.classList.remove('hidden');
+        if (passLbl) passLbl.textContent = t.passwordLabel;
+        if (forgotLink) forgotLink.classList.add('hidden');
+        if (submitLbl) submitLbl.textContent = t.createAccountBtn;
+        if (resendRow) resendRow.classList.add('hidden');
+        if (switchRow) switchRow.classList.remove('hidden');
+        if (switchPrompt) switchPrompt.textContent = t.haveAccountAlready;
+        if (switchBtn) switchBtn.textContent = t.signInBtn;
+      } else if (mode === 'verify') {
+        if (heading) heading.textContent = t.verifyEmailTitle;
+        if (sub) sub.classList.add('hidden');
+        if (oauthSec) oauthSec.classList.add('hidden');
+        if (nameWrap) nameWrap.classList.add('hidden');
+        if (emailWrap) emailWrap.classList.add('hidden');
+        if (codeWrap) codeWrap.classList.remove('hidden');
+        if (codeEmail) codeEmail.textContent = authPendingEmail;
+        if (passWrap) passWrap.classList.add('hidden');
+        if (submitLbl) submitLbl.textContent = t.verifyAndSignInBtn;
+        if (resendRow) resendRow.classList.remove('hidden');
+        if (switchRow) switchRow.classList.add('hidden');
+        const cInp = document.getElementById('auth-code');
+        if (cInp) { cInp.value = ''; setTimeout(() => { try { cInp.focus(); } catch (e) {} }, 80); }
+      } else if (mode === 'forgot') {
+        if (heading) heading.textContent = t.forgotTitle;
+        if (sub) { sub.textContent = t.forgotSub; sub.classList.remove('hidden'); }
+        if (oauthSec) oauthSec.classList.add('hidden');
+        if (nameWrap) nameWrap.classList.add('hidden');
+        if (emailWrap) emailWrap.classList.remove('hidden');
+        if (codeWrap) codeWrap.classList.add('hidden');
+        if (passWrap) passWrap.classList.add('hidden');
+        if (submitLbl) submitLbl.textContent = t.sendResetCodeBtn;
+        if (resendRow) resendRow.classList.add('hidden');
+        if (switchRow) switchRow.classList.remove('hidden');
+        if (switchPrompt) switchPrompt.textContent = '';
+        if (switchBtn) switchBtn.textContent = t.backToSignIn;
+      } else if (mode === 'reset') {
+        if (heading) heading.textContent = t.forgotTitle;
+        if (sub) sub.classList.add('hidden');
+        if (oauthSec) oauthSec.classList.add('hidden');
+        if (nameWrap) nameWrap.classList.add('hidden');
+        if (emailWrap) emailWrap.classList.add('hidden');
+        if (codeWrap) codeWrap.classList.remove('hidden');
+        if (codeEmail) codeEmail.textContent = authPendingEmail;
+        if (passWrap) passWrap.classList.remove('hidden');
+        if (passLbl) passLbl.textContent = t.newPasswordLabel;
+        if (forgotLink) forgotLink.classList.add('hidden');
+        if (submitLbl) submitLbl.textContent = t.resetSubmitBtn;
+        if (resendRow) resendRow.classList.remove('hidden');
+        if (switchRow) switchRow.classList.add('hidden');
+        const pInp = document.getElementById('auth-password');
+        if (pInp) pInp.value = '';
+      }
+    }
+
+    function adoptAuthSession(token, user) {
+      const prevOwner = localStorage.getItem(DATA_OWNER_KEY) || '';
+      syncApplyingRemote = true;
+      try {
+        if (prevOwner && prevOwner !== user.uid) {
+          tasks = [];
+          userPlans = [];
+          customLibraryItems = [];
+          localStorage.setItem('alfatore_tasks', '[]');
+          localStorage.setItem('alfaz_plans', '[]');
+          localStorage.setItem('alfaz_custom_lib', '[]');
+        }
+        authToken = token;
+        authUser = user;
+        localStorage.setItem(AUTH_TOKEN_KEY, token);
+        localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
+        localStorage.setItem(DATA_OWNER_KEY, user.uid);
+        localStorage.setItem(SYNC_SINCE_KEY, '0');
+        localStorage.setItem(SYNC_FP_KEY, '{}');
+        localStorage.setItem(SYNC_TOMB_KEY, '[]');
+      } finally {
+        syncApplyingRemote = false;
+      }
+      window.currentUser = { id: user.uid, email: user.email, name: user.name, tier: user.tier };
+      closeAuthModal();
+      updateAuthUiState();
+      showToast(i18n[currentLang].authSignedInToast, 'success');
+      syncCloudNow(false);
+    }
+
+    async function submitAuthMain(ev) {
+      ev.preventDefault();
+      if (authBusy) return;
+      setAuthError('');
+
+      const email = (document.getElementById('auth-email')?.value || '').trim();
+      const password = document.getElementById('auth-password')?.value || '';
+      const name = (document.getElementById('auth-name')?.value || '').trim();
+      const code = (document.getElementById('auth-code')?.value || '').trim();
+      const btn = document.getElementById('auth-submit-btn');
+
+      authBusy = true;
+      if (btn) btn.disabled = true;
+
+      try {
+        if (authMode === 'login') {
+          const res = await abdoApiCall('login', { email: email, password: password, device: getDeviceLabel(), lang: currentLang }, false);
+          adoptAuthSession(res.token, res.user);
+        } else if (authMode === 'register') {
+          const res = await abdoApiCall('register', { email: email, password: password, name: name, lang: currentLang }, false);
+          authPendingEmail = res.email || email;
+          showToast(i18n[currentLang].authCodeSentToast, 'info');
+          switchAuthMode('verify');
+        } else if (authMode === 'verify') {
+          const res = await abdoApiCall('verify_email', { email: authPendingEmail, code: code, device: getDeviceLabel() }, false);
+          adoptAuthSession(res.token, res.user);
+        } else if (authMode === 'forgot') {
+          await abdoApiCall('forgot_password', { email: email, lang: currentLang }, false);
+          authPendingEmail = email;
+          showToast(i18n[currentLang].authCodeSentToast, 'info');
+          switchAuthMode('reset');
+        } else if (authMode === 'reset') {
+          const res = await abdoApiCall('reset_password', { email: authPendingEmail, code: code, new_password: password, device: getDeviceLabel() }, false);
+          adoptAuthSession(res.token, res.user);
+        }
+      } catch (err) {
+        if (err.code === 'unverified') {
+          authPendingEmail = (err.data && err.data.email) || email;
+          showToast(i18n[currentLang].authCodeSentToast, 'info');
+          switchAuthMode('verify');
+        } else {
+          setAuthError(err.message || 'Authentication failed');
+        }
+      } finally {
+        authBusy = false;
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function resendAuthCode() {
+      if (!authPendingEmail || authBusy) return;
+      setAuthError('');
+      const purpose = authMode === 'reset' ? 'reset' : 'verify';
+      try {
+        await abdoApiCall('resend_code', { email: authPendingEmail, purpose: purpose, lang: currentLang }, false);
+        showToast(i18n[currentLang].authCodeSentToast, 'success');
+      } catch (err) {
+        setAuthError(err.message || 'Could not resend code');
+      }
+    }
+
+    function loadExternalScriptOnce(src) {
+      return new Promise((resolve, reject) => {
+        if (document.querySelector(`script[src="${src}"]`)) return resolve();
+        const s = document.createElement('script');
+        s.src = src;
+        s.async = true;
+        s.onload = () => resolve();
+        s.onerror = () => reject(new Error('Failed to load sign-in script'));
+        document.head.appendChild(s);
+      });
+    }
+
+    async function startGoogleSignIn() {
+      if (!abdoApiConfig.googleClientId) {
+        showToast('ℹ️ ' + i18n[currentLang].oauthSoonHint, 'info');
+        return;
+      }
+      setAuthError('');
+      try {
+        await loadExternalScriptOnce('https://accounts.google.com/gsi/client');
+        window.google.accounts.id.initialize({
+          client_id: abdoApiConfig.googleClientId,
+          callback: async (resp) => {
+            if (!resp || !resp.credential) return;
+            try {
+              const r = await abdoApiCall('oauth_google', { id_token: resp.credential, device: getDeviceLabel(), lang: currentLang }, false);
+              adoptAuthSession(r.token, r.user);
+            } catch (e) {
+              setAuthError(e.message || 'Google Sign-In failed');
+            }
+          }
+        });
+        window.google.accounts.id.prompt((notification) => {
+          if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+            const box = document.getElementById('google-btn-render');
+            if (box) {
+              box.classList.remove('hidden');
+              box.innerHTML = '';
+              window.google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', width: 320 });
+            }
+          }
+        });
+      } catch (err) {
+        setAuthError(err.message || 'Could not start Google Sign-In');
+      }
+    }
+
+    async function startAppleSignIn() {
+      if (!abdoApiConfig.appleClientId) {
+        showToast('ℹ️ ' + i18n[currentLang].oauthSoonHint, 'info');
+        return;
+      }
+      setAuthError('');
+      try {
+        await loadExternalScriptOnce('https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js');
+        window.AppleID.auth.init({
+          clientId: abdoApiConfig.appleClientId,
+          scope: 'name email',
+          redirectURI: abdoApiConfig.appleRedirectURI || window.location.origin + '/',
+          usePopup: true
+        });
+        const data = await window.AppleID.auth.signIn();
+        const idToken = data && data.authorization && data.authorization.id_token;
+        if (!idToken) throw new Error('Apple did not return an identity token');
+        let fullName = '';
+        if (data.user && data.user.name) {
+          fullName = [data.user.name.firstName || '', data.user.name.lastName || ''].join(' ').trim();
+        }
+        const r = await abdoApiCall('oauth_apple', { id_token: idToken, name: fullName, device: getDeviceLabel(), lang: currentLang }, false);
+        adoptAuthSession(r.token, r.user);
+      } catch (err) {
+        if (err && err.error === 'popup_closed_by_user') return;
+        setAuthError(err.message || 'Apple Sign-In failed');
+      }
+    }
+
+    function clearAuthStateOnly() {
+      authToken = '';
+      authUser = null;
+      window.currentUser = null;
+      syncApplyingRemote = true;
+      try {
+        localStorage.removeItem(AUTH_TOKEN_KEY);
+        localStorage.removeItem(AUTH_USER_KEY);
+        localStorage.removeItem(SYNC_SINCE_KEY);
+        localStorage.removeItem(SYNC_TOMB_KEY);
+        localStorage.removeItem(SYNC_FP_KEY);
+      } finally {
+        syncApplyingRemote = false;
+      }
+    }
+
+    function wipeLocalWorkspaceForSignOut() {
+      syncApplyingRemote = true;
+      try {
+        clearAuthStateOnly();
+        localStorage.removeItem(DATA_OWNER_KEY);
+        localStorage.removeItem(SYNC_KV_META_KEY);
+        tasks = [];
+        userPlans = [];
+        customLibraryItems = [];
+        localStorage.setItem('alfatore_tasks', '[]');
+        localStorage.setItem('alfaz_plans', '[]');
+        localStorage.setItem('alfaz_custom_lib', '[]');
+      } finally {
+        syncApplyingRemote = false;
+      }
+      try { document.dispatchEvent(new Event('signout')); } catch (e) {}
+      renderActiveSmartList();
+      if (typeof renderOccasionsCalendar === 'function') { try { renderOccasionsCalendar(); } catch (e) {} }
+      if (typeof renderLibrary === 'function') { try { renderLibrary('all'); } catch (e) {} }
+      updateBackupHint();
+      updateAuthUiState();
+    }
+
+    async function signOutAccount() {
+      if (!navigator.onLine) {
+        if (!window.confirm(i18n[currentLang].signOutOfflineConfirm)) return;
+      } else {
+        try { await syncCloudNow(false); } catch (e) {}
+        try { await abdoApiCall('logout', {}); } catch (e) {}
+      }
+      closeAccountModal();
+      wipeLocalWorkspaceForSignOut();
+      showToast(i18n[currentLang].authSignedOutToast, 'info');
+    }
+
+    function toggleDeleteAccountBox() {
+      const box = document.getElementById('delete-account-box');
+      if (box) box.classList.toggle('hidden');
+    }
+
+    async function confirmDeleteAccount() {
+      const inp = document.getElementById('delete-confirm-input');
+      const val = (inp && inp.value || '').trim().toUpperCase();
+      if (val !== 'DELETE') {
+        if (inp) { inp.focus(); inp.classList.add('ring-2', 'ring-red-500'); setTimeout(() => inp.classList.remove('ring-2', 'ring-red-500'), 1400); }
+        return;
+      }
+      try {
+        await abdoApiCall('delete_account', { confirm: 'DELETE' });
+        closeAccountModal();
+        wipeLocalWorkspaceForSignOut();
+        showToast(i18n[currentLang].authAccountDeletedToast, 'info');
+      } catch (err) {
+        showToast('❌ ' + (err.message || 'Could not delete account'), 'error');
+      }
     }
   </script>
   <!-- Permanent HTML Audio Elements for Mobile Autoplay & Recitation -->

@@ -14,6 +14,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HTML = os.path.join(REPO, 'index.html')
@@ -48,10 +49,16 @@ def check_inline_js(html):
     for i, b in enumerate(blocks):
         if not b.strip():
             continue
-        tmp = os.path.join('/tmp', f'abdo-gate-{i}.js')
-        with open(tmp, 'w', encoding='utf-8') as f:
-            f.write(b)
-        r = subprocess.run(['node', '--check', tmp], capture_output=True, text=True)
+        fd, tmp = tempfile.mkstemp(suffix='.js', prefix=f'abdo-gate-{i}-')
+        try:
+            with os.fdopen(fd, 'w', encoding='utf-8') as f:
+                f.write(b)
+            r = subprocess.run(['node', '--check', tmp], capture_output=True, text=True)
+        finally:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
         if r.returncode:
             bad += 1
             fail(f'inline script {i}: {r.stderr.strip().splitlines()[-1] if r.stderr else "syntax error"}')
@@ -110,7 +117,8 @@ def check_no_duplicate_functions(html):
     names = re.findall(r'^\s*function ([a-zA-Z0-9_]+)\s*\(', html, re.M)
     # also scan the real js files if a split has happened
     for root, _dirs, files in os.walk(REPO):
-        if '/.git' in root or '/tools' in root:
+        norm_root = root.replace('\\', '/')
+        if '/.git' in norm_root or '/tools' in norm_root:
             continue
         for fn in files:
             if fn.endswith('.js') and not fn.startswith('test'):
