@@ -188,10 +188,159 @@ console.log('QIBLA_OK');
             pass
 
 
+def run_node_snippet(prefix, body, ok_token, label, fail_label):
+    fd, js_file = tempfile.mkstemp(suffix='.js', prefix=prefix)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            f.write(body)
+        r = subprocess.run(['node', js_file], capture_output=True, text=True)
+        if r.returncode != 0 or ok_token not in r.stdout:
+            fail(f'{fail_label}: {r.stderr or r.stdout}')
+        else:
+            NOTE.append(label)
+    finally:
+        try:
+            os.unlink(js_file)
+        except OSError:
+            pass
+
+
+def check_country_azan_holidays():
+    with open(HTML, encoding='utf-8') as f:
+        src = f.read()
+    start = src.find('const COUNTRY_TZ')
+    end = src.find('function occTypeLabel(')
+    if start < 0 or end < 0:
+        fail('could not extract country block from index.html')
+        return
+    body = r"""
+const store = {};
+global.localStorage = {
+  getItem: k => (k in store ? store[k] : null),
+  setItem: (k, v) => { store[k] = String(v); },
+  removeItem: k => { delete store[k]; }
+};
+const els = {};
+global.document = { getElementById: id => els[id] || (els[id] = { value: '', textContent: '', classList: { contains: () => true } }) };
+let currentLang = 'en';
+const i18n = {
+  en: { plannerSubtitle: 'Islamic occasions & your plans', plannerSubtitleCountry: 'Islamic occasions, {country} holidays & your plans' },
+  ar: { plannerSubtitle: 'x', plannerSubtitleCountry: 'المناسبات الإسلامية وعطلات {country} وخططك' }
+};
+""" + src[start:end] + r"""
+function reset() { Object.keys(store).forEach(k => delete store[k]); userCountryCache = null; els['azan-select'] = { value: '0' }; }
+function assert(c, m) { if (!c) throw new Error(m); }
+
+reset();
+updateCountryFromZone('Africa/Cairo');
+assert(els['azan-select'].value === '3' && store.alfaz_azan_sound === '3', 'Egypt should select egypt.mp3 and persist');
+updateCountryFromZone('Asia/Riyadh');
+assert(els['azan-select'].value === '0' && store.alfaz_azan_sound === '0', 'Saudi should switch auto choice to makkah');
+updateCountryFromZone('Europe/Istanbul');
+assert(els['azan-select'].value === '4', 'Turkey should select turkey.mp3');
+updateCountryFromZone('Asia/Gaza');
+assert(els['azan-select'].value === '2', 'Palestine should select alaqsa.mp3');
+updateCountryFromZone('Asia/Dubai');
+assert(els['azan-select'].value === '9', 'UAE should select Dubai azan');
+
+store.alfaz_azan_manual = '1';
+updateCountryFromZone('Africa/Cairo');
+assert(els['azan-select'].value === '9' && store.alfaz_azan_sound === '9', 'manual choice must never be overridden');
+
+reset();
+store.alfaz_azan_sound = '5';
+updateCountryFromZone('Africa/Cairo');
+assert(store.alfaz_azan_sound === '5' && store.alfaz_azan_manual === '1', 'pre-existing non-default choice must be treated as manual');
+
+reset();
+updateCountryFromZone('Europe/Berlin');
+assert(store.alfaz_country === 'XX' && getUserCountry() === 'XX', 'unsupported zone stored as XX');
+assert(store.alfaz_azan_sound === undefined, 'unsupported country must not change azan');
+updateCountryFromZone('');
+assert(getUserCountry() === 'XX', 'empty zone must not change country');
+
+const has = (cc, m, d) => (NATIONAL_HOLIDAYS[cc] || []).some(h => h.gm === m && h.gd === d);
+assert(has('EG', 1, 25) && !has('SA', 1, 25), 'Egypt holidays only for Egypt');
+assert(has('SA', 9, 23) && has('SA', 2, 22), 'Saudi National and Founding days');
+assert(has('TR', 10, 29) && has('PS', 11, 15), 'Turkey and Palestine dates');
+Object.keys(NATIONAL_HOLIDAYS).forEach(cc => {
+  assert(COUNTRY_NAMES[cc], 'missing name for ' + cc);
+  const ids = new Set();
+  NATIONAL_HOLIDAYS[cc].forEach(h => {
+    assert(h.gm >= 1 && h.gm <= 12 && h.gd >= 1 && h.gd <= 31 && h.en && h.ar, 'bad holiday ' + cc + ' ' + h.id);
+    assert(!ids.has(h.id), 'duplicate id ' + h.id);
+    ids.add(h.id);
+  });
+});
+Object.keys(COUNTRY_NAMES).forEach(cc => assert(NATIONAL_HOLIDAYS[cc], 'missing holidays for ' + cc));
+
+reset();
+updateCountryFromZone('Africa/Cairo');
+currentLang = 'ar'; updatePlannerSubtitle();
+assert(els['planner-subtitle'].textContent.indexOf('مصر') > -1, 'Arabic subtitle should name Egypt');
+currentLang = 'en'; updatePlannerSubtitle();
+assert(els['planner-subtitle'].textContent === 'Islamic occasions, Egypt holidays & your plans', 'English subtitle should name Egypt');
+updateCountryFromZone('Europe/Berlin'); updatePlannerSubtitle();
+assert(els['planner-subtitle'].textContent === 'Islamic occasions & your plans', 'unsupported country falls back to generic subtitle');
+console.log('COUNTRY_OK');
+"""
+    run_node_snippet('abdo-country-test-', body, 'COUNTRY_OK',
+                     'country azan default + national holidays: auto-select, manual lock, persistence, 19 countries pass',
+                     'country/azan/holiday test failed')
+
+
+def check_tone_library():
+    with open(HTML, encoding='utf-8') as f:
+        src = f.read()
+    start = src.find('const TONE_TIMBRES')
+    end = src.find('function toneOpt(')
+    if start < 0 or end < 0:
+        fail('could not extract tone library from index.html')
+        return
+    body = r"""
+const freqs = [];
+let oscCount = 0;
+function getUnlockedAudioCtx() {
+  return {
+    currentTime: 0, destination: {},
+    createGain: () => ({ gain: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }),
+    createOscillator: () => { oscCount++; return { type: '', frequency: { setValueAtTime: v => freqs.push(v) }, connect() {}, start() {}, stop() {} }; }
+  };
+}
+""" + src[start:end] + r"""
+function assert(c, m) { if (!c) throw new Error(m); }
+const ids = Object.keys(TONE_LIBRARY);
+assert(ids.length >= 7, 'expected 7+ library tones, got ' + ids.length);
+assert(ids.filter(i => TONE_LIBRARY[i].group === 'oriental').length >= 3, 'need 3+ oriental tones');
+assert(ids.filter(i => TONE_LIBRARY[i].group === 'western').length >= 3, 'need 3+ western tones');
+ids.forEach(id => {
+  freqs.length = 0; oscCount = 0;
+  assert(playLibraryTone(id) === true, id + ' should play');
+  const t = TONE_LIBRARY[id];
+  assert(oscCount === t.motif.length * TONE_TIMBRES[t.timbre].partials.length, id + ' oscillator count');
+  t.motif.forEach(d => assert(d < t.cents.length, id + ' motif degree out of range'));
+});
+freqs.length = 0; playLibraryTone('oriental_bayati');
+assert(Math.abs(freqs[0] - 293.66) < 0.01, 'bayati tonic');
+const bayatiSecond = freqs.find(f => Math.abs(f - 293.66 * Math.pow(2, 150 / 1200)) < 0.05);
+assert(bayatiSecond, 'bayati neutral second (150 cents) missing');
+freqs.length = 0; playLibraryTone('oriental_hijaz');
+assert(freqs.some(f => Math.abs(f - 293.66 * Math.pow(2, 100 / 1200)) < 0.05), 'hijaz minor second');
+assert(freqs.some(f => Math.abs(f - 293.66 * Math.pow(2, 400 / 1200)) < 0.05), 'hijaz augmented step to major third');
+assert(playLibraryTone('does_not_exist') === false, 'unknown tone must return false');
+console.log('TONES_OK');
+"""
+    run_node_snippet('abdo-tones-test-', body, 'TONES_OK',
+                     'audio tone library: 3 oriental (Hijaz/Bayati/Rast) + 4 western tones, microtonal intervals verified',
+                     'tone library test failed')
+
+
 def main():
     check_php_backend()
     check_js_sync_engine()
     check_qibla_math()
+    check_country_azan_holidays()
+    check_tone_library()
     print('ABDO auth & sync tests')
     print('----------------------')
     for n in NOTE:

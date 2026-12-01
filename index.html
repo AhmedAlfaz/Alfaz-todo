@@ -50,6 +50,11 @@
     .flex { display: flex; }
     .flex-col { flex-direction: column; }
     .flex-1 { flex: 1 1 auto; }
+    .grid { display: grid; }
+    .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .min-w-0 { min-width: 0; }
+    .gap-2 { gap: 0.5rem; }
+    .gap-3 { gap: 0.75rem; }
     .items-center { align-items: center; }
     .justify-between { justify-content: space-between; }
     .justify-center { justify-content: center; }
@@ -160,9 +165,10 @@
     .plan-done { text-decoration: line-through; opacity: .55; }
     html { color-scheme: light; }
     html.dark { color-scheme: dark; }
-    .dt-picker-wrap { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
+    .dt-picker-wrap { position: relative; display: inline-flex; align-items: center; cursor: pointer; min-width: 0; }
+    .dt-picker-wrap.w-full, .dt-picker-wrap.w-1\/2 { display: flex; }
     .dt-picker-wrap input[type="date"],
-    .dt-picker-wrap input[type="time"] { cursor: pointer; appearance: none; -webkit-appearance: none; }
+    .dt-picker-wrap input[type="time"] { min-width: 0; cursor: pointer; appearance: none; -webkit-appearance: none; }
     .dt-picker-wrap input[type="date"]::-webkit-calendar-picker-indicator,
     .dt-picker-wrap input[type="time"]::-webkit-calendar-picker-indicator { display: none; -webkit-appearance: none; }
   </style>
@@ -357,26 +363,24 @@
         </div>
         <!-- Task options row -->
         <div class="flex items-center gap-2 mt-2 flex-wrap">
-          <div onclick="openDateTimePicker('task-due-date')" class="dt-picker-wrap text-xs bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg px-2.5 py-1 text-gray-700 dark:text-gray-200 focus-within:border-blue-500 gap-1.5">
-            <i class="far fa-calendar text-blue-500 text-[11px] pointer-events-none"></i>
+          <div onclick="openDateTimePicker('task-due-date')" class="dt-picker-wrap text-xs bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1 text-gray-700 dark:text-gray-200 focus-within:border-blue-500 gap-1">
             <input type="date" id="task-due-date" class="bg-transparent border-none focus:outline-none text-xs text-gray-700 dark:text-gray-200 p-0">
-            <i class="fas fa-chevron-down text-[9px] text-gray-400 dark:text-gray-400 pointer-events-none"></i>
+            <i class="fas fa-chevron-down text-[9px] text-gray-400 pointer-events-none"></i>
           </div>
-          <div onclick="openDateTimePicker('task-due-time')" class="dt-picker-wrap text-xs bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg px-2.5 py-1 text-gray-700 dark:text-gray-200 focus-within:border-blue-500 gap-1.5">
-            <i class="far fa-clock text-blue-500 text-[11px] pointer-events-none"></i>
+          <div onclick="openDateTimePicker('task-due-time')" class="dt-picker-wrap text-xs bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1 text-gray-700 dark:text-gray-200 focus-within:border-blue-500 gap-1">
             <input type="time" id="task-due-time" class="bg-transparent border-none focus:outline-none text-xs text-gray-700 dark:text-gray-200 p-0">
-            <i class="fas fa-chevron-down text-[9px] text-gray-400 dark:text-gray-400 pointer-events-none"></i>
+            <i class="fas fa-chevron-down text-[9px] text-gray-400 pointer-events-none"></i>
           </div>
           <select id="task-reminder" class="text-xs bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1 text-gray-700 dark:text-gray-200 focus:outline-none focus:border-blue-500 cursor-pointer">
             <option value="" data-i18n="noReminder">No reminder</option>
-            <option value="0">At time</option>
-            <option value="5">5 min before</option>
-            <option value="10">10 min before</option>
-            <option value="15">15 min before</option>
-            <option value="30">30 min before</option>
-            <option value="60">1 hour before</option>
-            <option value="120">2 hours before</option>
-            <option value="1440">1 day before</option>
+            <option value="0" data-i18n="reminderAtTime">At time</option>
+            <option value="5" data-i18n="rem5">5 min before</option>
+            <option value="10" data-i18n="rem10">10 min before</option>
+            <option value="15" data-i18n="rem15">15 min before</option>
+            <option value="30" data-i18n="rem30">30 min before</option>
+            <option value="60" data-i18n="rem60">1 hour before</option>
+            <option value="120" data-i18n="rem120">2 hours before</option>
+            <option value="1440" data-i18n="rem1440">1 day before</option>
           </select>
           <div class="flex items-center gap-1">
             <button onclick="setPriority(0)" id="prio-0" class="priority-btn px-2 py-0.5 rounded-full text-xs font-medium border bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 border-gray-300 dark:border-gray-600" data-i18n="priorityLow">Low</button>
@@ -409,8 +413,7 @@
           </div>
           <div class="flex items-center gap-2">
             <label class="text-xs text-gray-500 dark:text-gray-400" data-i18n="endRepeat">End:</label>
-            <div onclick="openDateTimePicker('recurrence-end-date')" class="dt-picker-wrap text-xs border border-gray-300 dark:border-gray-600 rounded-lg px-2.5 py-1 bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200 gap-1.5">
-              <i class="far fa-calendar text-blue-500 text-[11px] pointer-events-none"></i>
+            <div onclick="openDateTimePicker('recurrence-end-date')" class="dt-picker-wrap text-xs border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1 bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200 gap-1">
               <input type="date" id="recurrence-end-date" class="bg-transparent border-none focus:outline-none text-xs text-gray-700 dark:text-gray-200 p-0">
               <i class="fas fa-chevron-down text-[9px] text-gray-400 pointer-events-none"></i>
             </div>
@@ -577,7 +580,7 @@
       <div class="flex items-center justify-between mb-2">
         <div>
           <h2 class="text-3xl font-bold text-gray-800 dark:text-white" data-i18n="plannerTitle">Planner</h2>
-          <p class="text-sm text-gray-500 dark:text-gray-400 mt-1" data-i18n="plannerSubtitle">Islamic occasions, Egypt holidays & your plans</p>
+          <p id="planner-subtitle" class="text-sm text-gray-500 dark:text-gray-400 mt-1">Islamic occasions &amp; your plans</p>
         </div>
         <span class="text-4xl">📅</span>
       </div>
@@ -655,16 +658,14 @@
       <div class="relative w-full max-w-sm bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-xl border border-gray-200 dark:border-gray-700 max-h-[90vh] overflow-y-auto">
         <h3 class="text-lg font-bold text-gray-800 dark:text-white mb-4" id="plan-modal-title">Add Plan</h3>
         <input type="text" id="plan-title" data-i18n-placeholder="planTitlePlaceholder" placeholder="Plan title" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-sm mb-3 focus:outline-none focus:border-blue-500">
-        <div class="flex gap-2 mb-3">
-          <div onclick="openDateTimePicker('plan-date')" class="dt-picker-wrap w-1/2 text-sm bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl px-3 py-2.5 text-gray-700 dark:text-gray-200 justify-between gap-1.5">
-            <i class="far fa-calendar text-blue-500 text-xs pointer-events-none"></i>
+        <div class="grid grid-cols-2 gap-2 mb-3">
+          <div onclick="openDateTimePicker('plan-date')" class="dt-picker-wrap w-full text-sm bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl px-3 py-2.5 text-gray-700 dark:text-gray-200 justify-between gap-1">
             <input type="date" id="plan-date" onchange="updatePlanHijriLabel()" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-sm text-gray-700 dark:text-gray-200 p-0">
-            <i class="fas fa-chevron-down text-[10px] text-gray-400 pointer-events-none"></i>
+            <i class="fas fa-chevron-down text-[10px] text-gray-400 pointer-events-none flex-shrink-0"></i>
           </div>
-          <div onclick="openDateTimePicker('plan-time')" class="dt-picker-wrap w-1/2 text-sm bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl px-3 py-2.5 text-gray-700 dark:text-gray-200 justify-between gap-1.5">
-            <i class="far fa-clock text-blue-500 text-xs pointer-events-none"></i>
+          <div onclick="openDateTimePicker('plan-time')" class="dt-picker-wrap w-full text-sm bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl px-3 py-2.5 text-gray-700 dark:text-gray-200 justify-between gap-1">
             <input type="time" id="plan-time" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-sm text-gray-700 dark:text-gray-200 p-0">
-            <i class="fas fa-chevron-down text-[10px] text-gray-400 pointer-events-none"></i>
+            <i class="fas fa-chevron-down text-[10px] text-gray-400 pointer-events-none flex-shrink-0"></i>
           </div>
         </div>
         <p id="plan-hijri" class="text-xs text-emerald-600 dark:text-emerald-400 -mt-2 mb-3"></p>
@@ -678,10 +679,9 @@
         </select>
         <div id="plan-repeat-extra" class="hidden flex gap-2 mb-3">
           <select id="plan-interval" class="w-1/2 text-sm bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl px-3 py-2.5 text-gray-700 dark:text-gray-200 cursor-pointer"></select>
-          <div onclick="openDateTimePicker('plan-until')" class="dt-picker-wrap w-1/2 text-sm bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl px-3 py-2.5 text-gray-700 dark:text-gray-200 justify-between gap-1.5" title="Ends on">
-            <i class="far fa-calendar text-blue-500 text-xs pointer-events-none"></i>
+          <div onclick="openDateTimePicker('plan-until')" class="dt-picker-wrap w-1/2 text-sm bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl px-3 py-2.5 text-gray-700 dark:text-gray-200 justify-between gap-1" title="Ends on">
             <input type="date" id="plan-until" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-sm text-gray-700 dark:text-gray-200 p-0">
-            <i class="fas fa-chevron-down text-[10px] text-gray-400 pointer-events-none"></i>
+            <i class="fas fa-chevron-down text-[10px] text-gray-400 pointer-events-none flex-shrink-0"></i>
           </div>
         </div>
         <select id="plan-reminder" class="w-full text-sm bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl px-3 py-2.5 text-gray-700 dark:text-gray-200 mb-3 cursor-pointer">
@@ -710,20 +710,18 @@
         <h3 class="text-xl font-bold text-gray-800 dark:text-white mb-4" data-i18n="editTask">Edit Task</h3>
         <input type="text" id="edit-task-text" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-base focus:outline-none focus:border-blue-500 mb-3">
         <div class="grid grid-cols-2 gap-3 mb-3">
-          <div>
+          <div class="min-w-0">
             <label class="block text-xs text-gray-500 dark:text-gray-400 mb-1" data-i18n="dueDateLabel">Due Date</label>
-            <div onclick="openDateTimePicker('edit-task-date')" class="dt-picker-wrap w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-sm justify-between gap-1.5">
-              <i class="far fa-calendar text-blue-500 text-xs pointer-events-none"></i>
+            <div onclick="openDateTimePicker('edit-task-date')" class="dt-picker-wrap w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-sm justify-between gap-1">
               <input type="date" id="edit-task-date" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-sm text-gray-800 dark:text-white p-0">
-              <i class="fas fa-chevron-down text-[10px] text-gray-400 pointer-events-none"></i>
+              <i class="fas fa-chevron-down text-[10px] text-gray-400 pointer-events-none flex-shrink-0"></i>
             </div>
           </div>
-          <div>
+          <div class="min-w-0">
             <label class="block text-xs text-gray-500 dark:text-gray-400 mb-1" data-i18n="dueTimeLabel">Due Time</label>
-            <div onclick="openDateTimePicker('edit-task-time')" class="dt-picker-wrap w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-sm justify-between gap-1.5">
-              <i class="far fa-clock text-blue-500 text-xs pointer-events-none"></i>
+            <div onclick="openDateTimePicker('edit-task-time')" class="dt-picker-wrap w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-sm justify-between gap-1">
               <input type="time" id="edit-task-time" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-sm text-gray-800 dark:text-white p-0">
-              <i class="fas fa-chevron-down text-[10px] text-gray-400 pointer-events-none"></i>
+              <i class="fas fa-chevron-down text-[10px] text-gray-400 pointer-events-none flex-shrink-0"></i>
             </div>
           </div>
         </div>
@@ -1028,10 +1026,7 @@
         <div class="mb-4">
           <label class="block text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1.5" data-i18n="adhkarToneLabel">Adhkar & Habit Reminder Tone</label>
           <div class="flex items-center gap-2">
-            <select id="setting-adhkar-tone" onchange="saveAudioSettings()" class="flex-1 px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-sm focus:outline-none">
-              <option value="voice" data-i18n="toneSpoken">Spoken Arabic Voice (Web Speech)</option>
-              <option value="chime_spiritual" data-i18n="toneSpiritual">Serene Spiritual Chime</option>
-              <option value="silent" data-i18n="toneSilent">Silent / Banner Only</option>
+            <select id="setting-adhkar-tone" onchange="saveAudioSettings('adhkar')" class="flex-1 px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-sm focus:outline-none">
             </select>
             <button type="button" onclick="testAdhkarTone()" class="bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-200 px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1">
               <i class="fas fa-play"></i> <span data-i18n="testTone">Test</span>
@@ -1043,10 +1038,7 @@
         <div class="mb-4">
           <label class="block text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1.5" data-i18n="taskToneLabel">Work & Personal Task Tone</label>
           <div class="flex items-center gap-2">
-            <select id="setting-task-tone" onchange="saveAudioSettings()" class="flex-1 px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-sm focus:outline-none">
-              <option value="chime_task" data-i18n="toneTaskChime">Modern Productivity Chime</option>
-              <option value="voice_task" data-i18n="toneTaskSpoken">Spoken Reminder Voice</option>
-              <option value="silent" data-i18n="toneSilent">Silent / Banner Only</option>
+            <select id="setting-task-tone" onchange="saveAudioSettings('task')" class="flex-1 px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-sm focus:outline-none">
             </select>
             <button type="button" onclick="testTaskTone()" class="bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-200 px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1">
               <i class="fas fa-play"></i> <span data-i18n="testTone">Test</span>
@@ -1140,7 +1132,7 @@
         <p id="auth-modal-sub" class="text-xs text-gray-500 dark:text-gray-400 mb-4" data-i18n="authWelcomeSub">Sync your tasks, plans, and adhkar across all your devices.</p>
         <div id="auth-error-box" class="hidden mb-3 p-3 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-xs font-medium text-red-600 dark:text-red-300"></div>
 
-        <div id="auth-oauth-section" class="space-y-2.5 mb-4">
+        <div id="auth-oauth-section" class="space-y-2.5 mb-4" style="display:none">
           <div id="google-btn-render" class="hidden flex justify-center"></div>
           <button type="button" id="auth-google-btn" onclick="startGoogleSignIn()" class="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 text-gray-800 dark:text-white text-sm font-semibold transition shadow-sm">
             <i class="fab fa-google text-red-500 text-base"></i>
@@ -1354,7 +1346,7 @@
         installApp: "Install App", installIOSHint: "On iPhone/iPad: open in Safari, tap Share ⬆️, then 'Add to Home Screen'",
         installBrowserHint: "Use your browser menu: 'Add to Home screen' / 'Install app'",
         appInstalled: "App installed!",
-        plannerTitle: "Planner", plannerSubtitle: "Islamic occasions, Egypt holidays & your plans",
+        plannerTitle: "Planner", plannerSubtitle: "Islamic occasions & your plans",
         openPlanner: "Open Planner", upNext: "Up next", noUpcomingPlans: "Nothing planned ahead",
         todayBtn: "Today", addPlan: "Add Plan", editPlan: "Edit Plan", deletePlan: "Delete",
         planTitlePlaceholder: "Plan title (e.g. Visit grandma)", planNotePlaceholder: "Note (optional)",
@@ -1400,7 +1392,15 @@
         qiblaAlignedBadge: "🕋 Facing Qibla ✓",
         compassSensorActive: "🧭 Live Magnetic Compass",
         compassSensorRelative: "⚠️ Relative sensor — tap Calibrate or align N",
-        compassSensorManual: "👆 No compass sensor — drag dial to align N"
+        compassSensorManual: "👆 No compass sensor — drag dial to align N",
+        nextBadge: "Next", nextPrayerIn: "Next: <strong>{prayer}</strong> in {time}", unitHour: "h", unitMin: "m",
+        allPrayersDone: "All prayers completed today. Alhamdulillah! 🤲",
+        rem5: "5 min before", rem10: "10 min before", rem30: "30 min before", rem120: "2 hours before",
+        clearBtn: "Clear", customBadge: "Custom",
+        plannerSubtitleCountry: "Islamic occasions, {country} holidays & your plans",
+        toneGroupBasic: "Basic", toneGroupOriental: "Oriental (Maqam)", toneGroupWestern: "Western / Modern",
+        toneHijaz: "Oud · Hijaz", toneBayati: "Oud · Bayati", toneRast: "Qanun · Rast",
+        toneDing: "Clean Ding", toneArp: "Crystal Arpeggio", toneBell: "Soft Bell", toneMarimba: "Marimba Tap"
       },
       ar: {
         myDay: "يومي", prayerReminders: "مواقيت الصلاة", qiblaNavigator: "محدد القبلة",
@@ -1505,7 +1505,7 @@
         installIOSHint: "على الآيفون/الآيباد: افتح في سفاري، اضغط مشاركة ⬆️ ثم 'إضافة إلى الشاشة الرئيسية'",
         installBrowserHint: "من قائمة المتصفح اختر: 'إضافة إلى الشاشة الرئيسية' / 'تثبيت التطبيق'",
         appInstalled: "تم تثبيت التطبيق!",
-        plannerTitle: "المخطط", plannerSubtitle: "المناسبات الإسلامية والعطلات المصرية وخططك",
+        plannerTitle: "المخطط", plannerSubtitle: "المناسبات الإسلامية وخططك",
         openPlanner: "فتح المخطط", upNext: "القادم", noUpcomingPlans: "لا خطط قادمة",
         todayBtn: "اليوم", addPlan: "إضافة خطة", editPlan: "تعديل الخطة", deletePlan: "حذف",
         planTitlePlaceholder: "عنوان الخطة (مثال: زيارة الجدة)", planNotePlaceholder: "ملاحظة (اختياري)",
@@ -1551,7 +1551,15 @@
         qiblaAlignedBadge: "🕋 باتجاه القبلة ✓",
         compassSensorActive: "🧭 بوصلة مغناطيسية نشطة",
         compassSensorRelative: "⚠️ مستشعر نسبي — اضغط معايرة أو حرك البوصلة",
-        compassSensorManual: "👆 لا يوجد مستشعر بوصلة — اسحب القرص يدوياً"
+        compassSensorManual: "👆 لا يوجد مستشعر بوصلة — اسحب القرص يدوياً",
+        nextBadge: "التالية", nextPrayerIn: "التالية: <strong>{prayer}</strong> بعد {time}", unitHour: "س", unitMin: "د",
+        allPrayersDone: "اكتملت صلوات اليوم. الحمد لله! 🤲",
+        rem5: "قبل ٥ دقائق", rem10: "قبل ١٠ دقائق", rem30: "قبل ٣٠ دقيقة", rem120: "قبل ساعتين",
+        clearBtn: "مسح", customBadge: "مخصص",
+        plannerSubtitleCountry: "المناسبات الإسلامية وعطلات {country} وخططك",
+        toneGroupBasic: "أساسية", toneGroupOriental: "شرقية (مقامات)", toneGroupWestern: "غربية / عصرية",
+        toneHijaz: "عود · حجاز", toneBayati: "عود · بياتي", toneRast: "قانون · راست",
+        toneDing: "رنّة نقية", toneArp: "أربيجيو كريستالي", toneBell: "جرس هادئ", toneMarimba: "نقرة ماريمبا"
       }
     };
 
@@ -1741,7 +1749,7 @@
       'alfatore_tasks', 'alfaz_plans', 'alfaz_custom_lib', 'alfatore_lang', 'alfatore_darkmode',
       'alfaz_tone_adhkar', 'alfaz_tone_task', 'alfaz_quran_bookmark', 'alfaz_quran_audio_pos',
       'alfatore_smartlist', 'alfaz_planner_view', 'alfaz_push_state', 'alfaz_push_player',
-      'alfaz_push_uid', 'alfaz_schema_ver', 'alfaz_azan_sound'
+      'alfaz_push_uid', 'alfaz_schema_ver', 'alfaz_azan_sound', 'alfaz_azan_manual'
     ];
     function exportBackup() {
       const data = {};
@@ -1792,7 +1800,7 @@
           try { localStorage.setItem(k, String(payload.data[k])); } catch (e) {}
         });
         showToast(i18n[currentLang].restoreDone || '✅ Backup restored. Reloading…', 'success');
-        setTimeout(() => { window.location.href = window.location.pathname + '?v=58&t=' + Date.now(); }, 900);
+        setTimeout(() => { window.location.href = window.location.pathname + '?v=59&t=' + Date.now(); }, 900);
       };
       reader.onerror = () => showToast('❌ ' + (i18n[currentLang].restoreInvalid || 'That file is not an ABDO backup.'), 'error');
       reader.readAsText(file);
@@ -1942,19 +1950,6 @@
     // A tab that was asleep (phone in a pocket, laptop closed) missed those events. On resume,
     // re-read storage once: cheap, and it is the difference between stale and correct.
     let lastResumeSync = 0;
-    document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState !== 'visible') return;
-      const now = Date.now();
-      if (now - lastResumeSync < 5000) return;
-      lastResumeSync = now;
-      let stored = null;
-      try { stored = localStorage.getItem('alfatore_tasks'); } catch (e) { return; }
-      const current = JSON.stringify(tasks || []);
-      if (stored !== null && stored !== current) {
-        try { const parsed = JSON.parse(stored); if (Array.isArray(parsed)) { tasks = parsed; ensureTaskIds(); renderActiveSmartList(); } } catch (e) {}
-      }
-      try { checkTaskReminders(new Date()); checkPlanReminders(new Date()); } catch (e) {}
-    });
 
     // ===== HELPERS =====
     function getTodayString() {
@@ -2154,7 +2149,7 @@
       stats.innerHTML = total > 0 ? `
         <span><i class="fas fa-list-check me-1"></i>${i18n[currentLang].tasksTotal.replace('{total}', total)}</span>
         <span class="text-green-500"><i class="fas fa-check me-1"></i>${i18n[currentLang].tasksDone.replace('{done}', done)}</span>
-        ${done>0?`<button onclick="clearCompleted()" class="text-red-400 hover:text-red-600 transition text-xs"><i class="fas fa-broom me-1"></i>Clear</button>`:''}
+        ${done>0?`<button onclick="clearCompleted()" class="text-red-400 hover:text-red-600 transition text-xs"><i class="fas fa-broom me-1"></i>${i18n[currentLang].clearBtn}</button>`:''}
       ` : '';
     }
 
@@ -2261,6 +2256,12 @@
         const savedAzan = localStorage.getItem('alfaz_azan_sound');
         const azSel = document.getElementById('azan-select');
         if (savedAzan !== null && azSel && azanSources[parseInt(savedAzan, 10)]) azSel.value = String(savedAzan);
+        if (azSel) azSel.addEventListener('change', () => {
+          try {
+            localStorage.setItem('alfaz_azan_manual', '1');
+            localStorage.setItem('alfaz_azan_sound', String(azSel.value));
+          } catch (e) {}
+        });
       } catch (e) {}
       applyLanguage(currentLang);
       initSmartList();
@@ -2288,7 +2289,7 @@
 
     function checkForAppUpdate() {
       showToast(i18n[currentLang].checkingUpdateToast || '🔄 Checking for updates & reloading...', 'info');
-      const go = () => { window.location.href = window.location.pathname + '?v=58&t=' + Date.now(); };
+      const go = () => { window.location.href = window.location.pathname + '?v=59&t=' + Date.now(); };
       const wipe = (typeof caches !== 'undefined')
         ? caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k)))).catch(() => {})
         : Promise.resolve();
@@ -2304,7 +2305,7 @@
       task_tone: localStorage.getItem('alfaz_tone_task') || 'chime_task'
     };
 
-    function saveAudioSettings() {
+    function saveAudioSettings(which) {
       const adhEl = document.getElementById('setting-adhkar-tone');
       const taskEl = document.getElementById('setting-task-tone');
       if (adhEl) audioSettings.adhkar_tone = adhEl.value;
@@ -2312,6 +2313,81 @@
       localStorage.setItem('alfaz_tone_adhkar', audioSettings.adhkar_tone);
       localStorage.setItem('alfaz_tone_task', audioSettings.task_tone);
       showToast(i18n[currentLang].audioSettingsSaved || '✅ Audio settings saved!', 'success');
+      if (which === 'adhkar' && TONE_LIBRARY[audioSettings.adhkar_tone]) playLibraryTone(audioSettings.adhkar_tone);
+      if (which === 'task' && TONE_LIBRARY[audioSettings.task_tone]) playLibraryTone(audioSettings.task_tone);
+    }
+
+    const TONE_TIMBRES = {
+      pluck: { partials: [[1, 1], [2, 0.35], [3, 0.15]], attack: 0.005, decay: 0.9 },
+      soft: { partials: [[1, 1], [2, 0.2]], attack: 0.03, decay: 1.3 },
+      ding: { partials: [[1, 1], [2, 0.3]], attack: 0.005, decay: 1.0 },
+      bell: { partials: [[1, 1], [2.76, 0.45], [5.4, 0.2]], attack: 0.005, decay: 1.8 },
+      marimba: { partials: [[1, 1], [4, 0.25]], attack: 0.003, decay: 0.4 }
+    };
+    const TONE_LIBRARY = {
+      oriental_hijaz: { group: 'oriental', labelKey: 'toneHijaz', base: 293.66, cents: [0, 100, 400, 500, 700, 800, 1000], motif: [0, 1, 2, 3, 4, 3], step: 0.2, timbre: 'pluck' },
+      oriental_bayati: { group: 'oriental', labelKey: 'toneBayati', base: 293.66, cents: [0, 150, 300, 500, 700, 800, 1000], motif: [0, 1, 2, 3, 2, 1, 0], step: 0.22, timbre: 'pluck' },
+      oriental_rast: { group: 'oriental', labelKey: 'toneRast', base: 261.63, cents: [0, 200, 350, 500, 700, 900, 1050], motif: [0, 1, 2, 3, 4, 2], step: 0.24, timbre: 'soft' },
+      western_ding: { group: 'western', labelKey: 'toneDing', base: 1046.5, cents: [0], motif: [0], step: 0, timbre: 'ding' },
+      western_arp: { group: 'western', labelKey: 'toneArp', base: 523.25, cents: [0, 400, 700, 1200], motif: [0, 1, 2, 3], step: 0.13, timbre: 'ding' },
+      western_bell: { group: 'western', labelKey: 'toneBell', base: 880, cents: [0, 700], motif: [0, 1], step: 0.35, timbre: 'bell' },
+      western_marimba: { group: 'western', labelKey: 'toneMarimba', base: 523.25, cents: [0, 200, 400, 700], motif: [2, 3, 2], step: 0.12, timbre: 'marimba' }
+    };
+
+    function playLibraryTone(id) {
+      const tone = TONE_LIBRARY[id];
+      if (!tone) return false;
+      try {
+        const ctx = getUnlockedAudioCtx();
+        if (!ctx) return false;
+        const tb = TONE_TIMBRES[tone.timbre];
+        const total = tb.partials.reduce((s, p) => s + p[1], 0);
+        const t0 = ctx.currentTime + 0.02;
+        tone.motif.forEach((deg, i) => {
+          const freq = tone.base * Math.pow(2, tone.cents[deg] / 1200);
+          const start = t0 + i * tone.step;
+          const master = ctx.createGain();
+          master.gain.setValueAtTime(0.0001, start);
+          master.gain.exponentialRampToValueAtTime(0.3, start + tb.attack);
+          master.gain.exponentialRampToValueAtTime(0.0001, start + tb.decay);
+          master.connect(ctx.destination);
+          tb.partials.forEach(p => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq * p[0], start);
+            g.gain.value = p[1] / total;
+            osc.connect(g);
+            g.connect(master);
+            osc.start(start);
+            osc.stop(start + tb.decay + 0.05);
+          });
+        });
+        return true;
+      } catch (e) { return false; }
+    }
+
+    function toneOpt(value, label) { return '<option value="' + value + '">' + label + '</option>'; }
+    function toneOptionsHtml(basicHtml) {
+      const t = i18n[currentLang] || i18n.en;
+      const group = g => Object.keys(TONE_LIBRARY).filter(k => TONE_LIBRARY[k].group === g)
+        .map(k => toneOpt(k, t[TONE_LIBRARY[k].labelKey])).join('');
+      return '<optgroup label="' + t.toneGroupBasic + '">' + basicHtml + '</optgroup>' +
+        '<optgroup label="' + t.toneGroupOriental + '">' + group('oriental') + '</optgroup>' +
+        '<optgroup label="' + t.toneGroupWestern + '">' + group('western') + '</optgroup>';
+    }
+    function populateToneSelects() {
+      const t = i18n[currentLang] || i18n.en;
+      const adh = document.getElementById('setting-adhkar-tone');
+      const task = document.getElementById('setting-task-tone');
+      if (adh) {
+        adh.innerHTML = toneOptionsHtml(toneOpt('voice', t.toneSpoken) + toneOpt('chime_spiritual', t.toneSpiritual) + toneOpt('silent', t.toneSilent));
+        adh.value = audioSettings.adhkar_tone;
+      }
+      if (task) {
+        task.innerHTML = toneOptionsHtml(toneOpt('chime_task', t.toneTaskChime) + toneOpt('voice_task', t.toneTaskSpoken) + toneOpt('silent', t.toneSilent));
+        task.value = audioSettings.task_tone;
+      }
     }
 
     function testAdhkarTone() {
@@ -2324,6 +2400,10 @@
     function playAudioTone(toneType, textPrompt, isSpiritual) {
       if (toneType === 'silent') return;
 
+      if (TONE_LIBRARY[toneType]) {
+        if (!playLibraryTone(toneType)) playHarmonicChime(isSpiritual);
+        return;
+      }
       if (toneType === 'voice' || toneType === 'voice_task') {
         if ('speechSynthesis' in window) {
           window.speechSynthesis.cancel();
@@ -2514,6 +2594,8 @@
       if (ameta) ameta.setAttribute('content', appDisplayName(lang));
       document.title = lang === 'ar' ? 'عبده - المهام والتذكيرات الإسلامية' : 'ABDO - Islamic Tasks & Reminders';
       document.getElementById('date-display').innerText = new Date().toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US', { weekday:'long', month:'long', day:'numeric' });
+      updatePlannerSubtitle();
+      populateToneSelects();
     }
 
     // ===== MOBILE BACK BUTTON (HTML5 HISTORY API) =====
@@ -2867,7 +2949,7 @@
           // Mecca fallback: still honour a real fix the user already had, so a denied permission
           // does not replace correct local times with Meccan ones.
           if (lastGeoFix) { fetchPrayerTimes(lastGeoFix.lat, lastGeoFix.lng); return; }
-          fetchPrayerTimes(21.4225, 39.8262);
+          fetchPrayerTimes(21.4225, 39.8262, { noCountry: true });
         }
       );
     }
@@ -3001,6 +3083,7 @@
           const stored = prayerTimesToStore(data, ds);
           prayerSourceZone = stored.timezone;
           prayerTimings = prayerTimesInDeviceClock(stored, ds);
+          if (!o.noCountry) updateCountryFromZone(stored.timezone);
           cacheSet(cacheKey, JSON.stringify(stored));
           rememberPrayerFetch(lat, lng);
           cachedAt = Date.now();
@@ -3038,7 +3121,7 @@
 
         c.innerHTML += `
           <div class="prayer-card ${isNext?'next-prayer ring-2 ring-blue-400':''} bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-5 shadow-sm text-center flex flex-col items-center justify-center hover:shadow-lg transition relative ${isPast&&!isNext?'opacity-50':''}">
-            ${isNext?'<span class="absolute -top-2 -right-2 bg-blue-500 text-white text-xs px-2 py-0.5 rounded-full font-bold shadow">Next</span>':''}
+            ${isNext?'<span class="absolute -top-2 -right-2 bg-blue-500 text-white text-xs px-2 py-0.5 rounded-full font-bold shadow">${i18n[currentLang].nextBadge}</span>':''}
             ${isPast&&!isNext?'<span class="absolute top-2 right-2 text-green-500"><i class="fas fa-check-circle"></i></span>':''}
             <div class="w-12 h-12 bg-gradient-to-br ${grads[name]} rounded-full flex items-center justify-center mb-3 text-white shadow-md">
               <i class="fas ${icons[name]} text-lg"></i>
@@ -3057,11 +3140,13 @@
         if (pMins > curMins) {
           let diff = pMins-curMins, hrs = Math.floor(diff/60), mins = diff%60;
           let dn = currentLang==='ar'?prayerNamesAr[name]:name;
-          el.innerHTML = `<i class="fas fa-clock me-1"></i> Next: <strong>${dn}</strong> in ${hrs>0?hrs+'h ':''}${mins}m`;
+          const t = i18n[currentLang];
+          const timeStr = (hrs>0 ? hrs + t.unitHour + ' ' : '') + mins + t.unitMin;
+          el.innerHTML = `<i class="fas fa-clock me-1"></i> ` + t.nextPrayerIn.replace('{prayer}', dn).replace('{time}', timeStr);
           return;
         }
       }
-      el.innerHTML = `<i class="fas fa-moon me-1"></i> All prayers completed today. Alhamdulillah! 🤲`;
+      el.innerHTML = `<i class="fas fa-moon me-1"></i> ${i18n[currentLang].allPrayersDone}`;
     }
 
     // ===== QIBLA =====
@@ -3265,8 +3350,18 @@
         return;
       }
       restoreQuranAudioAfterReturn();
+      const nowMs = Date.now();
+      if (nowMs - lastResumeSync >= 5000) {
+        lastResumeSync = nowMs;
+        let stored = null;
+        try { stored = localStorage.getItem('alfatore_tasks'); } catch (e) {}
+        if (stored !== null && stored !== JSON.stringify(tasks || [])) {
+          try { const parsed = JSON.parse(stored); if (Array.isArray(parsed)) { tasks = parsed; ensureTaskIds(); renderActiveSmartList(); } } catch (e) {}
+        }
+      }
       const now = new Date();
       checkTaskReminders(now);
+      try { checkPlanReminders(now); } catch (e) {}
       checkPrayerAzanNow(now);
       if (Object.keys(prayerTimings).length > 0) {
         updateNextPrayer();
@@ -3400,6 +3495,7 @@
         const parts = hhmm.split(':').map(Number);
         const pMins = parts[0] * 60 + parts[1];
         if (nowMins === pMins && !wasAzanFired(p)) {
+          markAzanFired(p);
           triggerAzan(p);
         }
       }
@@ -3712,7 +3808,7 @@
         const trans = currentLang === 'ar' ? (item.trans_ar || item.trans_en) : (item.trans_en || item.trans_ar);
         const arabicText = item.arabic ? `<p class="text-lg font-arabic text-gray-800 dark:text-gray-100 my-2.5 leading-relaxed dir-rtl" dir="rtl">${escapeHtml(item.arabic)}</p>` : '';
         const badgeCount = item.count > 1 ? `<span class="inline-block bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full text-xs font-bold ms-2">${item.count}x</span>` : '';
-        const customBadge = item.is_custom ? `<span class="inline-block bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 px-2 py-0.5 rounded-full text-xs font-bold ms-2">Custom</span>` : '';
+        const customBadge = item.is_custom ? `<span class="inline-block bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 px-2 py-0.5 rounded-full text-xs font-bold ms-2">${i18n[currentLang].customBadge}</span>` : '';
         const deleteCustomBtn = item.is_custom ? `<button onclick="deleteCustomDua('${item.id}')" class="text-gray-400 hover:text-red-500 transition p-1 text-sm" title="Delete"><i class="fas fa-trash-can"></i></button>` : '';
 
         return `
@@ -4694,15 +4790,209 @@
       { hm: 12, hd: 13, id: 'tash3', type: 'islamic', en: 'Days of Tashreeq', ar: 'أيام التشريق' }
     ];
 
-    const EGYPT_NATIONAL = [
-      { gm: 1, gd: 7, id: 'coptxmas', type: 'national', en: 'Coptic Christmas (Egypt)', ar: 'عيد الميلاد المجيد (عطلة رسمية)' },
-      { gm: 1, gd: 25, id: 'jan25', type: 'national', en: 'January 25 Revolution / Police Day', ar: 'عيد ثورة ٢٥ يناير / عيد الشرطة' },
-      { gm: 4, gd: 25, id: 'sinai', type: 'national', en: 'Sinai Liberation Day', ar: 'عيد تحرير سيناء' },
-      { gm: 5, gd: 1, type: 'national', id: 'labour', en: 'Labour Day', ar: 'عيد العمال' },
-      { gm: 6, gd: 30, type: 'national', id: 'june30', en: 'June 30 Revolution', ar: 'ثورة ٣٠ يونيو' },
-      { gm: 7, gd: 23, type: 'national', id: 'july23', en: 'July 23 Revolution Day', ar: 'عيد ثورة ٢٣ يوليو' },
-      { gm: 10, gd: 6, type: 'national', id: 'oct6', en: 'Armed Forces Day', ar: 'عيد القوات المسلحة' }
-    ];
+    const COUNTRY_TZ = {
+      'Africa/Cairo': 'EG', 'Asia/Riyadh': 'SA', 'Asia/Dubai': 'AE', 'Europe/Istanbul': 'TR', 'Asia/Istanbul': 'TR',
+      'Asia/Gaza': 'PS', 'Asia/Hebron': 'PS', 'Asia/Amman': 'JO', 'Asia/Kuwait': 'KW', 'Asia/Qatar': 'QA',
+      'Asia/Bahrain': 'BH', 'Asia/Muscat': 'OM', 'Africa/Casablanca': 'MA', 'Africa/Algiers': 'DZ',
+      'Africa/Tunis': 'TN', 'Asia/Baghdad': 'IQ', 'Asia/Beirut': 'LB', 'Africa/Tripoli': 'LY',
+      'Asia/Karachi': 'PK', 'Asia/Jakarta': 'ID', 'Asia/Pontianak': 'ID', 'Asia/Makassar': 'ID',
+      'Asia/Jayapura': 'ID', 'Asia/Kuala_Lumpur': 'MY', 'Asia/Kuching': 'MY'
+    };
+    const COUNTRY_NAMES = {
+      EG: ['Egypt', 'مصر'], SA: ['Saudi Arabia', 'السعودية'], AE: ['UAE', 'الإمارات'], TR: ['Türkiye', 'تركيا'],
+      PS: ['Palestine', 'فلسطين'], JO: ['Jordan', 'الأردن'], KW: ['Kuwait', 'الكويت'], QA: ['Qatar', 'قطر'],
+      BH: ['Bahrain', 'البحرين'], OM: ['Oman', 'عُمان'], MA: ['Morocco', 'المغرب'], DZ: ['Algeria', 'الجزائر'],
+      TN: ['Tunisia', 'تونس'], IQ: ['Iraq', 'العراق'], LB: ['Lebanon', 'لبنان'], LY: ['Libya', 'ليبيا'],
+      PK: ['Pakistan', 'باكستان'], ID: ['Indonesia', 'إندونيسيا'], MY: ['Malaysia', 'ماليزيا']
+    };
+    const AZAN_BY_COUNTRY = { EG: 3, SA: 0, TR: 4, PS: 2, AE: 9, KW: 0, QA: 0, BH: 0, OM: 0 };
+    const HOLIDAY_NEW_YEAR = [1, 1, 'newyear', "New Year's Day", 'رأس السنة الميلادية'];
+    const HOLIDAY_LABOUR = [5, 1, 'labour', 'Labour Day', 'عيد العمال'];
+    const NATIONAL_HOLIDAYS = buildNationalHolidays({
+      EG: [
+        [1, 7, 'coptxmas', 'Coptic Christmas (Egypt)', 'عيد الميلاد المجيد (عطلة رسمية)'],
+        [1, 25, 'jan25', 'January 25 Revolution / Police Day', 'عيد ثورة ٢٥ يناير / عيد الشرطة'],
+        [4, 25, 'sinai', 'Sinai Liberation Day', 'عيد تحرير سيناء'],
+        HOLIDAY_LABOUR,
+        [6, 30, 'june30', 'June 30 Revolution', 'ثورة ٣٠ يونيو'],
+        [7, 23, 'july23', 'July 23 Revolution Day', 'عيد ثورة ٢٣ يوليو'],
+        [10, 6, 'oct6', 'Armed Forces Day', 'عيد القوات المسلحة']
+      ],
+      SA: [
+        [2, 22, 'founding', 'Founding Day', 'يوم التأسيس'],
+        [9, 23, 'national', 'Saudi National Day', 'اليوم الوطني السعودي']
+      ],
+      AE: [
+        HOLIDAY_NEW_YEAR,
+        [12, 2, 'national', 'UAE National Day', 'اليوم الوطني لدولة الإمارات']
+      ],
+      TR: [
+        HOLIDAY_NEW_YEAR,
+        [4, 23, 'sovereignty', "National Sovereignty & Children's Day", 'عيد السيادة الوطنية والطفل'],
+        [5, 1, 'labour', 'Labour & Solidarity Day', 'عيد العمال'],
+        [5, 19, 'youth', 'Commemoration of Atatürk, Youth & Sports Day', 'ذكرى أتاتورك وعيد الشباب والرياضة'],
+        [7, 15, 'democracy', 'Democracy & National Unity Day', 'يوم الديمقراطية والوحدة الوطنية'],
+        [8, 30, 'victory', 'Victory Day', 'عيد النصر'],
+        [10, 29, 'republic', 'Republic Day', 'عيد الجمهورية']
+      ],
+      PS: [
+        HOLIDAY_NEW_YEAR,
+        [3, 30, 'landday', 'Land Day', 'يوم الأرض'],
+        HOLIDAY_LABOUR,
+        [11, 15, 'independence', 'Declaration of Independence Day', 'يوم إعلان الاستقلال']
+      ],
+      JO: [
+        HOLIDAY_NEW_YEAR,
+        HOLIDAY_LABOUR,
+        [5, 25, 'independence', 'Independence Day', 'عيد الاستقلال'],
+        [6, 9, 'accession', 'King Abdullah II Accession Day', 'ذكرى جلوس الملك عبدالله الثاني'],
+        [6, 10, 'army', 'Army Day & Great Arab Revolt Day', 'يوم الجيش وذكرى الثورة العربية الكبرى']
+      ],
+      KW: [
+        HOLIDAY_NEW_YEAR,
+        [2, 25, 'national', 'Kuwait National Day', 'العيد الوطني الكويتي'],
+        [2, 26, 'liberation', 'Liberation Day', 'يوم التحرير']
+      ],
+      QA: [
+        [12, 18, 'national', 'Qatar National Day', 'اليوم الوطني القطري']
+      ],
+      BH: [
+        HOLIDAY_NEW_YEAR,
+        HOLIDAY_LABOUR,
+        [12, 16, 'national', 'Bahrain National Day', 'اليوم الوطني البحريني'],
+        [12, 17, 'accession', 'Accession Day', 'يوم الجلوس']
+      ],
+      OM: [
+        [11, 20, 'national', 'Oman National Day', 'العيد الوطني العماني']
+      ],
+      MA: [
+        HOLIDAY_NEW_YEAR,
+        [1, 11, 'manifesto', 'Independence Manifesto Day', 'ذكرى تقديم وثيقة الاستقلال'],
+        HOLIDAY_LABOUR,
+        [7, 30, 'throne', 'Throne Day', 'عيد العرش'],
+        [8, 14, 'eddahab', 'Oued Ed-Dahab Day', 'ذكرى استرجاع وادي الذهب'],
+        [8, 20, 'revolution', 'Revolution of the King and the People', 'ثورة الملك والشعب'],
+        [8, 21, 'youth', 'Youth Day', 'عيد الشباب'],
+        [11, 6, 'march', 'Green March Day', 'ذكرى المسيرة الخضراء'],
+        [11, 18, 'independence', 'Independence Day', 'عيد الاستقلال']
+      ],
+      DZ: [
+        HOLIDAY_NEW_YEAR,
+        [1, 12, 'yennayer', 'Amazigh New Year (Yennayer)', 'رأس السنة الأمازيغية'],
+        HOLIDAY_LABOUR,
+        [7, 5, 'independence', 'Independence Day', 'عيد الاستقلال'],
+        [11, 1, 'revolution', 'Revolution Day', 'ذكرى اندلاع الثورة']
+      ],
+      TN: [
+        HOLIDAY_NEW_YEAR,
+        [1, 14, 'revolution', 'Revolution & Youth Day', 'عيد الثورة والشباب'],
+        [3, 20, 'independence', 'Independence Day', 'عيد الاستقلال'],
+        [4, 9, 'martyrs', "Martyrs' Day", 'عيد الشهداء'],
+        HOLIDAY_LABOUR,
+        [7, 25, 'republic', 'Republic Day', 'عيد الجمهورية'],
+        [8, 13, 'women', "Women's Day", 'عيد المرأة'],
+        [10, 15, 'evacuation', 'Evacuation Day', 'عيد الجلاء']
+      ],
+      IQ: [
+        HOLIDAY_NEW_YEAR,
+        [1, 6, 'army', 'Iraqi Army Day', 'يوم الجيش العراقي'],
+        HOLIDAY_LABOUR,
+        [10, 3, 'national', 'Iraq National Day', 'اليوم الوطني العراقي']
+      ],
+      LB: [
+        HOLIDAY_NEW_YEAR,
+        HOLIDAY_LABOUR,
+        [5, 25, 'liberation', 'Resistance & Liberation Day', 'عيد المقاومة والتحرير'],
+        [11, 22, 'independence', 'Independence Day', 'عيد الاستقلال']
+      ],
+      LY: [
+        [2, 17, 'revolution', 'February 17 Revolution', 'ذكرى ثورة ١٧ فبراير'],
+        [10, 23, 'liberation', 'Liberation Day', 'يوم التحرير'],
+        [12, 24, 'independence', 'Independence Day', 'عيد الاستقلال']
+      ],
+      PK: [
+        [3, 23, 'pakistan', 'Pakistan Day', 'يوم باكستان'],
+        HOLIDAY_LABOUR,
+        [8, 14, 'independence', 'Independence Day', 'عيد الاستقلال'],
+        [11, 9, 'iqbal', 'Iqbal Day', 'يوم إقبال'],
+        [12, 25, 'quaid', 'Quaid-e-Azam Day', 'يوم القائد الأعظم']
+      ],
+      ID: [
+        HOLIDAY_NEW_YEAR,
+        HOLIDAY_LABOUR,
+        [6, 1, 'pancasila', 'Pancasila Day', 'يوم البانتشاسيلا'],
+        [8, 17, 'independence', 'Independence Day', 'عيد الاستقلال']
+      ],
+      MY: [
+        HOLIDAY_NEW_YEAR,
+        HOLIDAY_LABOUR,
+        [8, 31, 'merdeka', 'National Day (Merdeka)', 'اليوم الوطني (ميرديكا)'],
+        [9, 16, 'malaysia', 'Malaysia Day', 'يوم ماليزيا']
+      ]
+    });
+
+    function buildNationalHolidays(src) {
+      const out = {};
+      Object.keys(src).forEach(cc => {
+        out[cc] = src[cc].map(r => ({ gm: r[0], gd: r[1], id: cc.toLowerCase() + '_' + r[2], type: 'national', en: r[3], ar: r[4] }));
+      });
+      return out;
+    }
+
+    let userCountryCache = null;
+    function detectDeviceCountry() {
+      try { return COUNTRY_TZ[Intl.DateTimeFormat().resolvedOptions().timeZone] || 'XX'; } catch (e) { return 'XX'; }
+    }
+    function getUserCountry() {
+      if (userCountryCache !== null) return userCountryCache;
+      let cc = null;
+      try { cc = localStorage.getItem('alfaz_country'); } catch (e) {}
+      userCountryCache = cc || detectDeviceCountry();
+      return userCountryCache;
+    }
+    function applyCountryDefaultAzan(cc) {
+      let manual = false, saved = null, auto = null;
+      try {
+        manual = localStorage.getItem('alfaz_azan_manual') === '1';
+        saved = localStorage.getItem('alfaz_azan_sound');
+        auto = localStorage.getItem('alfaz_azan_auto');
+      } catch (e) { return null; }
+      if (manual) return null;
+      if (auto === null && saved !== null && saved !== '0') {
+        try { localStorage.setItem('alfaz_azan_manual', '1'); } catch (e) {}
+        return null;
+      }
+      const idx = AZAN_BY_COUNTRY[cc];
+      if (idx === undefined) return null;
+      const sel = document.getElementById('azan-select');
+      if (sel) sel.value = String(idx);
+      try {
+        localStorage.setItem('alfaz_azan_sound', String(idx));
+        localStorage.setItem('alfaz_azan_auto', String(idx));
+      } catch (e) {}
+      return idx;
+    }
+    function updatePlannerSubtitle() {
+      const el = document.getElementById('planner-subtitle');
+      if (!el) return;
+      const t = i18n[currentLang] || i18n.en;
+      const names = COUNTRY_NAMES[getUserCountry()];
+      el.textContent = names ? t.plannerSubtitleCountry.replace('{country}', names[currentLang === 'ar' ? 1 : 0]) : t.plannerSubtitle;
+    }
+    function updateCountryFromZone(zone) {
+      if (!zone) return getUserCountry();
+      const cc = COUNTRY_TZ[zone] || 'XX';
+      const prev = getUserCountry();
+      userCountryCache = cc;
+      try { localStorage.setItem('alfaz_country', cc); } catch (e) {}
+      applyCountryDefaultAzan(cc);
+      if (cc !== prev) {
+        updatePlannerSubtitle();
+        const cal = document.getElementById('calendar-view');
+        if (cal && !cal.classList.contains('hidden') && typeof renderOccasionsCalendar === 'function') renderOccasionsCalendar();
+      }
+      return cc;
+    }
 
     function occTypeLabel(type) {
       if (type === 'national') return i18n[currentLang].occNational || 'National';
@@ -4744,7 +5034,7 @@
       if (!iso) return out;
       const parts = iso.split('-').map(Number);
       const gm = parts[1], gd = parts[2];
-      EGYPT_NATIONAL.forEach(ev => {
+      (NATIONAL_HOLIDAYS[getUserCountry()] || []).forEach(ev => {
         if (ev.gm === gm && ev.gd === gd) out.push(ev);
       });
       const h = hijriMap && hijriMap[iso];
