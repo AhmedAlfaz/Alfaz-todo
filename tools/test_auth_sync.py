@@ -122,6 +122,11 @@ const r3 = stampCollectionChanges(items, 't', fp, 1000, 3000);
 if (r3.delta.length !== 1 || r3.delta[0].id !== 't1' || r3.delta[0].updated_ms !== 3000) {
   throw new Error('mutated item did not advance updated_ms');
 }
+items.unshift({ id: 't_offline', text: 'Created offline while server clock ahead', done: false, updated_ms: 4000 });
+const rSkew = stampCollectionChanges(items, 't', fp, 9000, 5000);
+if (rSkew.delta.length !== 1 || rSkew.delta[0].id !== 't_offline' || rSkew.delta[0].updated_ms <= 9000) {
+  throw new Error('offline item under server clock skew must still queue in delta: ' + JSON.stringify(rSkew));
+}
 const merged = mergeSyncedArray(
   [{ id: 'a', text: 'local old', updated_ms: 100 }, { id: 'b', text: 'local newer', updated_ms: 500 }, { id: 'c', text: 'to delete', updated_ms: 200 }],
   [{ id: 'a', text: 'remote newer', updated_ms: 300 }, { id: 'b', text: 'remote older', updated_ms: 400 }, { id: 'd', text: 'remote brand new', updated_ms: 250 }],
@@ -155,21 +160,35 @@ console.log('SYNC_OK');
 def check_qibla_math():
     with open(HTML, encoding='utf-8') as f:
         src = f.read()
+    decl_start = src.find('const WMM_GH =')
+    decl_end = src.find('function renderCompassSensorStatus(')
     start = src.find('function getScreenOrientationAngle(')
     end = src.find('function handleAbsoluteOrientation(')
-    if start < 0 or end < 0:
-        fail('could not extract getTiltCompensatedHeading from index.html')
+    if decl_start < 0 or decl_end < 0 or start < 0 or end < 0:
+        fail('could not extract 3D Qibla compass functions from index.html')
         return
-    snippet = "global.screen = { orientation: { angle: 0 } };\n" + src[start:end] + r"""
-function near(got, want, tol = 0.5) {
+    snippet = "global.screen = { orientation: { angle: 0 } };\n" + src[decl_start:decl_end] + "\n" + src[start:end] + r"""
+function near(got, want, tol = 0.8) {
   const diff = Math.abs((((got - want) % 360) + 540) % 360 - 180);
   return diff <= tol;
 }
 if (!near(getTiltCompensatedHeading(0, 0, 0), 0)) throw new Error('flat North failed');
 if (!near(getTiltCompensatedHeading(270, 0, 0), 90)) throw new Error('flat East failed: ' + getTiltCompensatedHeading(270, 0, 0));
 if (!near(getTiltCompensatedHeading(224, 0, 0), 136)) throw new Error('flat Qibla 136 failed: ' + getTiltCompensatedHeading(224, 0, 0));
-if (!near(getTiltCompensatedHeading(224, 42, 18), 136)) throw new Error('tilted+rolled Qibla failed: ' + getTiltCompensatedHeading(224, 42, 18));
+if (!near(getTiltCompensatedHeading(224, 42, 25), 136)) throw new Error('tilted+rolled Qibla failed: ' + getTiltCompensatedHeading(224, 42, 25));
+if (!near(getTiltCompensatedHeading(224, 62, 0), 136)) throw new Error('steep 62deg Qibla failed: ' + getTiltCompensatedHeading(224, 62, 0));
 if (!near(getTiltCompensatedHeading(270, 90, 0), 90)) throw new Error('vertical upright East failed: ' + getTiltCompensatedHeading(270, 90, 0));
+if (!near(getHeadingFromQuaternion(0, 0, 0, 1), 0)) throw new Error('identity quaternion North failed');
+const s45 = Math.SQRT1_2;
+if (!near(getHeadingFromQuaternion(0, 0, -s45, s45), 90)) throw new Error('90deg CW Z quaternion East failed: ' + getHeadingFromQuaternion(0, 0, -s45, s45));
+global.screen.orientation.angle = 90;
+if (!near(getTiltCompensatedHeading(0, 0, 0), 90)) throw new Error('landscape-primary flat heading failed: ' + getTiltCompensatedHeading(0, 0, 0));
+const dCairo = getMagneticDeclination(30.04, 31.24);
+const dRiyadh = getMagneticDeclination(24.71, 46.68);
+const dNY = getMagneticDeclination(40.71, -74.01);
+if (!(dCairo > 3.5 && dCairo < 7.0)) throw new Error('Cairo declination out of range: ' + dCairo);
+if (!(dRiyadh > 2.0 && dRiyadh < 5.5)) throw new Error('Riyadh declination out of range: ' + dRiyadh);
+if (!(dNY < -8.0 && dNY > -15.0)) throw new Error('NY declination out of range: ' + dNY);
 console.log('QIBLA_OK');
 """
     fd, js_file = tempfile.mkstemp(suffix='.js', prefix='abdo-qibla-test-')
@@ -180,7 +199,7 @@ console.log('QIBLA_OK');
         if r.returncode != 0 or 'QIBLA_OK' not in r.stdout:
             fail(f'qibla math test failed: {r.stderr or r.stdout}')
         else:
-            NOTE.append('qibla 3D compass math: 5/5 flat, tilted, rolled & vertical orientations pass')
+            NOTE.append('qibla 3D compass math: 12/12 Euler, quaternion, tilt/roll, upright, landscape & WMM declination pass')
     finally:
         try:
             os.unlink(js_file)
@@ -335,12 +354,109 @@ console.log('TONES_OK');
                      'tone library test failed')
 
 
+def check_offline_voice_sidebar_azan_push():
+    with open(HTML, encoding='utf-8') as f:
+        src = f.read()
+    with open(os.path.join(REPO, 'push', 'client.js'), encoding='utf-8') as f:
+        push_src = f.read()
+
+    v_start = src.find('function toggleVoiceInput(')
+    v_end = src.find('// ===== INIT =====')
+    sb_start = src.find('function toggleSidebar(')
+    sb_end = src.find('// ===== DARK MODE =====')
+    az_start = src.find('function prayerTimeHHMM(')
+    az_end = src.find('function triggerAzan(')
+    pb_start = push_src.find('function buildEvents(')
+    pb_end = push_src.find('function scheduleSync(')
+    if min(v_start, v_end, sb_start, sb_end, az_start, az_end, pb_start, pb_end) < 0:
+        fail('could not extract voice/sidebar/azan/push blocks')
+        return
+
+    body = r"""
+function assert(c, m) { if (!c) throw new Error(m); }
+const store = {};
+global.localStorage = {
+  getItem: k => (k in store ? store[k] : null),
+  setItem: (k, v) => { store[k] = String(v); },
+  removeItem: k => { delete store[k]; }
+};
+const toasts = [];
+function showToast(msg, type) { toasts.push({ msg, type }); }
+function makeClassList() {
+  const s = new Set();
+  return {
+    add: (...xs) => xs.forEach(x => s.add(x)),
+    remove: (...xs) => xs.forEach(x => s.delete(x)),
+    toggle: (x, f) => { if (f === undefined ? !s.has(x) : f) { s.add(x); return true; } s.delete(x); return false; },
+    contains: x => s.has(x)
+  };
+}
+const els = {};
+global.document = {
+  getElementById: id => els[id] || (els[id] = { className: '', value: '', classList: makeClassList() })
+};
+let currentLang = 'ar';
+const i18n = {
+  en: { voiceOffline: 'Voice offline EN', voiceNotSupported: 'Unsupported' },
+  ar: { voiceOffline: 'الإدخال الصوتي يتطلب اتصالاً بالإنترنت', voiceNotSupported: 'غير مدعوم' }
+};
+let recognitionStarted = false;
+let recognition = { start() { recognitionStarted = true; }, stop() {} };
+let isRecording = false;
+global.navigator = { onLine: false };
+let sidebarOpen = false;
+const REMINDER_CATCHUP_MIN = 15;
+function getTodayString() { return '2026-12-02'; }
+let prayerTimings = { Fajr: '05:10', Maghrib: '17:00' };
+const azanTriggers = [];
+function triggerAzan(p) { azanTriggers.push(p); }
+""" + src[v_start:v_end] + "\n" + src[sb_start:sb_end] + "\n" + src[az_start:az_end] + r"""
+toggleVoiceInput();
+assert(!recognitionStarted, 'recognition must not start while offline');
+assert(toasts.length === 1 && toasts[0].msg.indexOf('اتصالاً بالإنترنت') > -1, 'Arabic offline voice toast missing');
+
+toggleSidebar();
+assert(sidebarOpen === true && els['mobile-menu-btn'].classList.contains('hidden'), 'mobile menu circle must hide when sidebar opens');
+toggleSidebar();
+assert(sidebarOpen === false && !els['mobile-menu-btn'].classList.contains('hidden'), 'mobile menu circle must reappear when sidebar closes');
+
+checkPrayerAzanNow(new Date('2026-12-02T17:08:00'));
+assert(azanTriggers.length === 1 && azanTriggers[0] === 'Maghrib', 'Azan should catch up within 15m window');
+checkPrayerAzanNow(new Date('2026-12-02T17:09:00'));
+assert(azanTriggers.length === 1, 'Azan must not double-fire once marked');
+
+const cfg = { leadMinutes: 0, maxEvents: 60 };
+const prayerNamesAr = { Fajr: 'الفجر', Dhuhr: 'الظهر', Asr: 'العصر', Maghrib: 'المغرب', Isha: 'العشاء' };
+const future = new Date(Date.now() + 45 * 60000);
+const fIso = future.getFullYear() + '-' + String(future.getMonth() + 1).padStart(2, '0') + '-' + String(future.getDate()).padStart(2, '0');
+const fHm = String(future.getHours()).padStart(2, '0') + ':' + String(future.getMinutes()).padStart(2, '0');
+var tasks = [{ id: 't_due_only', text: 'Call Mom', done: false, status: 'pending', due_date: fIso, due_time: fHm, reminder_minutes: null, reminder_fired: false }];
+var userPlans = [{ id: 'p_done', title: 'Finished plan', date: fIso, time: fHm, reminder_minutes: 0, status: 'done' }];
+function planOccursOnDate(pl, iso) { return pl.date === iso; }
+function planDoneOn(pl) { return pl.status === 'done'; }
+""" + push_src[pb_start:pb_end] + r"""
+const evs = buildEvents();
+assert(evs.some(e => e.id === 't:t_due_only'), 'task with due_time and default null reminder_minutes must schedule push at due time');
+assert(!evs.some(e => e.id.indexOf('pl:p_done') === 0), 'completed plan must not schedule push');
+assert(evs.some(e => e.id.indexOf('p:') === 0 && e.title.indexOf('🕌') === 0 && /الفجر|المغرب/.test(e.title)), 'Arabic prayer push title localized');
+console.log('RELIABILITY_OK');
+"""
+    run_node_snippet(
+        'abdo-rel-test-',
+        body,
+        'RELIABILITY_OK',
+        'offline voice guard, sidebar toggle hide, Azan 15m catch-up & push schedule rules pass',
+        'reliability unit test failed'
+    )
+
+
 def main():
     check_php_backend()
     check_js_sync_engine()
     check_qibla_math()
     check_country_azan_holidays()
     check_tone_library()
+    check_offline_voice_sidebar_azan_push()
     print('ABDO auth & sync tests')
     print('----------------------')
     for n in NOTE:

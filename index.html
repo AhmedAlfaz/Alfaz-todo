@@ -17,9 +17,11 @@
 
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: { extend: { colors: { primary: '#2563EB', secondary: '#1E40AF' } } }
+    if (typeof tailwind !== 'undefined') {
+      tailwind.config = {
+        darkMode: 'class',
+        theme: { extend: { colors: { primary: '#2563EB', secondary: '#1E40AF' } } }
+      };
     }
   </script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -122,11 +124,11 @@
     ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
     .dark ::-webkit-scrollbar-thumb { background: #475569; }
     .mobile-overlay { display: none; }
-    @media (max-width: 768px) {
-      .sidebar { transform: translateX(-100%); position: fixed; left: 0; top: 0; z-index: 50; height: 100vh; }
-      .sidebar.open { transform: translateX(0); }
-      [dir="rtl"] .sidebar { left: auto; right: 0; transform: translateX(100%); }
-      [dir="rtl"] .sidebar.open { transform: translateX(0); }
+    @media (max-width: 767.98px) {
+      #sidebar.sidebar { transform: translateX(-100%); position: fixed; left: 0; right: auto; top: 0; z-index: 50; height: 100vh; }
+      #sidebar.sidebar.open { transform: translateX(0) !important; }
+      [dir="rtl"] #sidebar.sidebar { left: auto !important; right: 0 !important; transform: translateX(100%); }
+      [dir="rtl"] #sidebar.sidebar.open { left: auto !important; right: 0 !important; transform: translateX(0) !important; }
       .mobile-overlay.active { display: block; }
     }
     .toast {
@@ -171,6 +173,19 @@
     .dt-picker-wrap input[type="time"] { min-width: 0; cursor: pointer; appearance: none; -webkit-appearance: none; }
     .dt-picker-wrap input[type="date"]::-webkit-calendar-picker-indicator,
     .dt-picker-wrap input[type="time"]::-webkit-calendar-picker-indicator { display: none; -webkit-appearance: none; }
+    .dt-date-pill { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; }
+    .dark .dt-date-pill { background: rgba(30, 58, 138, 0.35); border-color: #1d4ed8; color: #bfdbfe; }
+    .dt-time-pill { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+    .dark .dt-time-pill { background: rgba(120, 53, 15, 0.35); border-color: #b45309; color: #fde68a; }
+    .task-input-box { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; border: 2px solid #cbd5e1; border-radius: 0.75rem; background: #f8fafc; padding: 0.5rem 0.75rem; transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease; }
+    .task-input-box:focus-within { border-color: #2563eb; background: #ffffff; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }
+    .dark .task-input-box { border-color: #4b5563; background: rgba(17, 24, 39, 0.7); }
+    .dark .task-input-box:focus-within { border-color: #60a5fa; background: #111827; box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.18); }
+    .quick-date-chip { padding: 0.3rem 0.7rem; border-radius: 0.55rem; font-size: 12px; font-weight: 700; border: 1px solid #dbeafe; background: #eff6ff; color: #1d4ed8; transition: all 0.15s ease; }
+    .dark .quick-date-chip { border-color: #1e3a8a; background: rgba(30, 58, 138, 0.4); color: #93c5fd; }
+    .quick-date-chip.active { background: #2563eb; border-color: #2563eb; color: #ffffff; box-shadow: 0 1px 4px rgba(37, 99, 235, 0.3); }
+    #toast-container { top: 1rem; right: 1rem; z-index: 70; }
+    [dir="rtl"] #toast-container { right: auto; left: 1rem; }
   </style>
   <!-- ABDO push: inert until push-config.json exists on this origin. -->
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
@@ -180,7 +195,7 @@
 <body class="bg-gray-50 flex h-screen overflow-hidden text-gray-800 transition-all duration-300">
 
   <!-- Mobile Menu Button -->
-  <button onclick="toggleSidebar()" class="md:hidden fixed top-4 left-4 z-[60] bg-blue-600 text-white w-10 h-10 rounded-full flex items-center justify-center shadow-lg hover:bg-blue-700 transition menu-fab">
+  <button id="mobile-menu-btn" onclick="toggleSidebar()" class="md:hidden fixed top-4 left-4 z-[60] bg-blue-600 text-white w-10 h-10 rounded-full flex items-center justify-center shadow-lg hover:bg-blue-700 transition menu-fab">
     <i class="fas fa-bars" id="menu-icon"></i>
   </button>
 
@@ -347,13 +362,15 @@
 
       <!-- Add Task -->
       <div id="add-task-container" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 mb-4 p-4 hover:shadow-md transition">
-        <div class="flex items-center">
-          <i class="fas fa-plus text-blue-500 me-3 text-lg"></i>
-          <input type="text" id="task-input" onkeydown="addTask(event)" oninput="onTaskInputChanged(this.value)" data-i18n-placeholder="addTaskPlaceholder" placeholder="Add a task (Press Enter to save)" class="bg-transparent border-none focus:outline-none w-full text-base placeholder-gray-400 dark:placeholder-gray-500 dark:text-white pe-2">
-          <button id="mic-btn" onclick="toggleVoiceInput()" title="Voice input" class="text-gray-400 hover:text-blue-500 dark:hover:text-blue-400 transition p-1 rounded-lg flex-shrink-0 me-1">
-            <i class="fas fa-microphone text-lg" id="mic-icon"></i>
-          </button>
-          <button onclick="saveCurrentTask()" class="bg-blue-600 hover:bg-blue-700 text-white font-medium px-3 py-1.5 rounded-lg text-sm transition flex-shrink-0 flex items-center shadow-sm">
+        <div class="flex items-center gap-2">
+          <div id="task-input-box" class="task-input-box flex-1 min-w-0 flex items-center rounded-xl px-3 py-2">
+            <i class="fas fa-plus text-blue-500 me-2.5 text-sm flex-shrink-0"></i>
+            <input type="text" id="task-input" onkeydown="addTask(event)" oninput="onTaskInputChanged(this.value)" data-i18n-placeholder="addTaskPlaceholder" placeholder="Add a task (Press Enter to save)" class="bg-transparent border-none focus:outline-none w-full text-base placeholder-gray-400 dark:placeholder-gray-500 text-gray-800 dark:text-white pe-2">
+            <button type="button" id="mic-btn" onclick="toggleVoiceInput()" title="Voice input" class="text-gray-400 hover:text-blue-500 dark:hover:text-blue-400 transition p-1 rounded-lg flex-shrink-0">
+              <i class="fas fa-microphone text-base" id="mic-icon"></i>
+            </button>
+          </div>
+          <button type="button" onclick="saveCurrentTask()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2.5 rounded-xl text-sm transition flex-shrink-0 flex items-center shadow-sm">
             <span data-i18n="addBtn">Add</span>
           </button>
         </div>
@@ -362,14 +379,16 @@
           <i class="fas fa-clock"></i> <span id="nl-badge-text"></span>
         </div>
         <!-- Task options row -->
-        <div class="flex items-center gap-2 mt-2 flex-wrap">
-          <div onclick="openDateTimePicker('task-due-date')" class="dt-picker-wrap text-xs bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1 text-gray-700 dark:text-gray-200 focus-within:border-blue-500 gap-1">
-            <input type="date" id="task-due-date" class="bg-transparent border-none focus:outline-none text-xs text-gray-700 dark:text-gray-200 p-0">
-            <i class="fas fa-chevron-down text-[9px] text-gray-400 pointer-events-none"></i>
+        <div class="flex items-center gap-1.5 mt-2.5 flex-wrap">
+          <div onclick="openDateTimePicker('task-due-date')" class="dt-picker-wrap dt-date-pill text-xs rounded-lg px-2 py-1 focus-within:ring-2 focus-within:ring-blue-400 gap-1" data-i18n-aria-label="dueDateLabel">
+            <i class="fas fa-calendar-day text-[10px] text-blue-600 dark:text-blue-400 pointer-events-none"></i>
+            <span class="text-[10px] font-bold text-blue-700 dark:text-blue-300 pointer-events-none" data-i18n="shortDateLbl">Date</span>
+            <input type="date" id="task-due-date" class="bg-transparent border-none focus:outline-none text-xs text-gray-800 dark:text-gray-100 p-0">
           </div>
-          <div onclick="openDateTimePicker('task-due-time')" class="dt-picker-wrap text-xs bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1 text-gray-700 dark:text-gray-200 focus-within:border-blue-500 gap-1">
-            <input type="time" id="task-due-time" class="bg-transparent border-none focus:outline-none text-xs text-gray-700 dark:text-gray-200 p-0">
-            <i class="fas fa-chevron-down text-[9px] text-gray-400 pointer-events-none"></i>
+          <div onclick="openDateTimePicker('task-due-time')" class="dt-picker-wrap dt-time-pill text-xs rounded-lg px-2 py-1 focus-within:ring-2 focus-within:ring-amber-400 gap-1" data-i18n-aria-label="dueTimeLabel">
+            <i class="fas fa-clock text-[10px] text-amber-600 dark:text-amber-400 pointer-events-none"></i>
+            <span class="text-[10px] font-bold text-amber-800 dark:text-amber-300 pointer-events-none" data-i18n="shortTimeLbl">Time</span>
+            <input type="time" id="task-due-time" class="bg-transparent border-none focus:outline-none text-xs text-gray-800 dark:text-gray-100 p-0">
           </div>
           <select id="task-reminder" class="text-xs bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1 text-gray-700 dark:text-gray-200 focus:outline-none focus:border-blue-500 cursor-pointer">
             <option value="" data-i18n="noReminder">No reminder</option>
@@ -413,9 +432,9 @@
           </div>
           <div class="flex items-center gap-2">
             <label class="text-xs text-gray-500 dark:text-gray-400" data-i18n="endRepeat">End:</label>
-            <div onclick="openDateTimePicker('recurrence-end-date')" class="dt-picker-wrap text-xs border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1 bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200 gap-1">
-              <input type="date" id="recurrence-end-date" class="bg-transparent border-none focus:outline-none text-xs text-gray-700 dark:text-gray-200 p-0">
-              <i class="fas fa-chevron-down text-[9px] text-gray-400 pointer-events-none"></i>
+            <div onclick="openDateTimePicker('recurrence-end-date')" class="dt-picker-wrap dt-date-pill text-xs rounded-lg px-2 py-1 gap-1">
+              <i class="fas fa-calendar-day text-[10px] text-blue-600 dark:text-blue-400 pointer-events-none"></i>
+              <input type="date" id="recurrence-end-date" class="bg-transparent border-none focus:outline-none text-xs text-gray-800 dark:text-gray-100 p-0">
             </div>
           </div>
         </div>
@@ -599,6 +618,10 @@
           <div class="text-center">
             <p id="planner-week-title" class="font-bold text-gray-800 dark:text-white"></p>
             <p id="planner-week-hijri" class="text-xs text-emerald-600 dark:text-emerald-400"></p>
+            <div class="flex items-center justify-center gap-1.5 mt-1">
+              <button type="button" onclick="goToPlannerToday(); openPlanModal(getTodayString());" class="quick-date-chip" data-i18n="todayBtn">Today</button>
+              <button type="button" onclick="goToPlannerTomorrow(); openPlanModal(getTomorrowString());" class="quick-date-chip" data-i18n="tomorrow">Tomorrow</button>
+            </div>
           </div>
           <button type="button" onclick="shiftWeek(1)" class="w-9 h-9 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200"><i class="fas fa-chevron-right"></i></button>
         </div>
@@ -611,7 +634,10 @@
           <button type="button" onclick="goToPlannerYear(occYear-1)" class="w-9 h-9 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200"><i class="fas fa-chevron-left"></i></button>
           <div class="text-center">
             <p id="planner-year-title" class="font-bold text-gray-800 dark:text-white"></p>
-            <button type="button" onclick="goToPlannerToday()" class="text-xs font-bold text-blue-600 dark:text-blue-400" data-i18n="todayBtn">Today</button>
+            <div class="flex items-center justify-center gap-1.5 mt-1">
+              <button type="button" onclick="goToPlannerToday()" class="quick-date-chip" data-i18n="todayBtn">Today</button>
+              <button type="button" onclick="goToPlannerTomorrow()" class="quick-date-chip" data-i18n="tomorrow">Tomorrow</button>
+            </div>
           </div>
           <button type="button" onclick="goToPlannerYear(occYear+1)" class="w-9 h-9 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200"><i class="fas fa-chevron-right"></i></button>
         </div>
@@ -638,9 +664,10 @@
         <div class="text-center">
           <p id="occasions-month-title" class="font-bold text-gray-800 dark:text-white">Month</p>
           <p id="occasions-hijri-title" class="text-xs text-emerald-600 dark:text-emerald-400"></p>
-          <div class="flex items-center justify-center gap-2 mt-1">
+          <div class="flex items-center justify-center gap-1.5 mt-1.5 flex-wrap">
             <select id="planner-year-select" onchange="goToPlannerYear(this.value)" class="text-xs bg-gray-100 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1 text-gray-700 dark:text-gray-200 cursor-pointer"></select>
-            <button type="button" onclick="goToPlannerToday()" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300" data-i18n="todayBtn">Today</button>
+            <button type="button" id="planner-today-btn" onclick="goToPlannerToday()" class="quick-date-chip active" data-i18n="todayBtn">Today</button>
+            <button type="button" id="planner-tomorrow-btn" onclick="goToPlannerTomorrow()" class="quick-date-chip" data-i18n="tomorrow">Tomorrow</button>
           </div>
         </div>
         <button type="button" onclick="shiftOccasionsMonth(1)" class="w-9 h-9 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200"><i class="fas fa-chevron-right"></i></button>
@@ -658,14 +685,36 @@
       <div class="relative w-full max-w-sm bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-xl border border-gray-200 dark:border-gray-700 max-h-[90vh] overflow-y-auto">
         <h3 class="text-lg font-bold text-gray-800 dark:text-white mb-4" id="plan-modal-title">Add Plan</h3>
         <input type="text" id="plan-title" data-i18n-placeholder="planTitlePlaceholder" placeholder="Plan title" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-sm mb-3 focus:outline-none focus:border-blue-500">
+        <div class="flex items-center gap-2 mb-2">
+          <button type="button" id="plan-quick-today" onclick="setPlanQuickDate(0)" class="quick-date-chip flex-1 flex items-center justify-center gap-1.5 py-1.5">
+            <i class="fas fa-sun text-amber-500 text-xs"></i>
+            <span data-i18n="todayBtn">Today</span>
+          </button>
+          <button type="button" id="plan-quick-tomorrow" onclick="setPlanQuickDate(1)" class="quick-date-chip flex-1 flex items-center justify-center gap-1.5 py-1.5">
+            <i class="fas fa-calendar-plus text-xs"></i>
+            <span data-i18n="tomorrow">Tomorrow</span>
+          </button>
+        </div>
         <div class="grid grid-cols-2 gap-2 mb-3">
-          <div onclick="openDateTimePicker('plan-date')" class="dt-picker-wrap w-full text-sm bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl px-3 py-2.5 text-gray-700 dark:text-gray-200 justify-between gap-1">
-            <input type="date" id="plan-date" onchange="updatePlanHijriLabel()" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-sm text-gray-700 dark:text-gray-200 p-0">
-            <i class="fas fa-chevron-down text-[10px] text-gray-400 pointer-events-none flex-shrink-0"></i>
+          <div class="min-w-0">
+            <label class="flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 mb-1">
+              <i class="fas fa-calendar-day text-[11px]"></i>
+              <span data-i18n="dueDateLabel">Due Date</span>
+            </label>
+            <div onclick="openDateTimePicker('plan-date')" class="dt-picker-wrap dt-date-pill w-full text-sm rounded-xl px-2.5 py-2 justify-between gap-1">
+              <input type="date" id="plan-date" onchange="onPlanDateInput()" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-xs sm:text-sm text-gray-800 dark:text-gray-100 p-0">
+              <i class="fas fa-calendar-day text-[11px] text-blue-500 dark:text-blue-400 pointer-events-none flex-shrink-0"></i>
+            </div>
           </div>
-          <div onclick="openDateTimePicker('plan-time')" class="dt-picker-wrap w-full text-sm bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl px-3 py-2.5 text-gray-700 dark:text-gray-200 justify-between gap-1">
-            <input type="time" id="plan-time" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-sm text-gray-700 dark:text-gray-200 p-0">
-            <i class="fas fa-chevron-down text-[10px] text-gray-400 pointer-events-none flex-shrink-0"></i>
+          <div class="min-w-0">
+            <label class="flex items-center gap-1 text-xs font-semibold text-amber-600 dark:text-amber-400 mb-1">
+              <i class="fas fa-clock text-[11px]"></i>
+              <span data-i18n="dueTimeLabel">Due Time</span>
+            </label>
+            <div onclick="openDateTimePicker('plan-time')" class="dt-picker-wrap dt-time-pill w-full text-sm rounded-xl px-2.5 py-2 justify-between gap-1">
+              <input type="time" id="plan-time" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-xs sm:text-sm text-gray-800 dark:text-gray-100 p-0">
+              <i class="fas fa-clock text-[11px] text-amber-500 dark:text-amber-400 pointer-events-none flex-shrink-0"></i>
+            </div>
           </div>
         </div>
         <p id="plan-hijri" class="text-xs text-emerald-600 dark:text-emerald-400 -mt-2 mb-3"></p>
@@ -679,9 +728,9 @@
         </select>
         <div id="plan-repeat-extra" class="hidden flex gap-2 mb-3">
           <select id="plan-interval" class="w-1/2 text-sm bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl px-3 py-2.5 text-gray-700 dark:text-gray-200 cursor-pointer"></select>
-          <div onclick="openDateTimePicker('plan-until')" class="dt-picker-wrap w-1/2 text-sm bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl px-3 py-2.5 text-gray-700 dark:text-gray-200 justify-between gap-1" title="Ends on">
-            <input type="date" id="plan-until" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-sm text-gray-700 dark:text-gray-200 p-0">
-            <i class="fas fa-chevron-down text-[10px] text-gray-400 pointer-events-none flex-shrink-0"></i>
+          <div onclick="openDateTimePicker('plan-until')" class="dt-picker-wrap dt-date-pill w-1/2 text-sm rounded-xl px-2.5 py-2.5 justify-between gap-1" title="Ends on">
+            <input type="date" id="plan-until" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-xs sm:text-sm text-gray-800 dark:text-gray-100 p-0">
+            <i class="fas fa-calendar-day text-[10px] text-blue-500 pointer-events-none flex-shrink-0"></i>
           </div>
         </div>
         <select id="plan-reminder" class="w-full text-sm bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl px-3 py-2.5 text-gray-700 dark:text-gray-200 mb-3 cursor-pointer">
@@ -711,17 +760,23 @@
         <input type="text" id="edit-task-text" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-base focus:outline-none focus:border-blue-500 mb-3">
         <div class="grid grid-cols-2 gap-3 mb-3">
           <div class="min-w-0">
-            <label class="block text-xs text-gray-500 dark:text-gray-400 mb-1" data-i18n="dueDateLabel">Due Date</label>
-            <div onclick="openDateTimePicker('edit-task-date')" class="dt-picker-wrap w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-sm justify-between gap-1">
-              <input type="date" id="edit-task-date" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-sm text-gray-800 dark:text-white p-0">
-              <i class="fas fa-chevron-down text-[10px] text-gray-400 pointer-events-none flex-shrink-0"></i>
+            <label class="flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 mb-1">
+              <i class="fas fa-calendar-day text-[11px]"></i>
+              <span data-i18n="dueDateLabel">Due Date</span>
+            </label>
+            <div onclick="openDateTimePicker('edit-task-date')" class="dt-picker-wrap dt-date-pill w-full px-2.5 py-2 rounded-xl text-sm justify-between gap-1">
+              <input type="date" id="edit-task-date" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-xs sm:text-sm text-gray-800 dark:text-white p-0">
+              <i class="fas fa-calendar-day text-[11px] text-blue-500 dark:text-blue-400 pointer-events-none flex-shrink-0"></i>
             </div>
           </div>
           <div class="min-w-0">
-            <label class="block text-xs text-gray-500 dark:text-gray-400 mb-1" data-i18n="dueTimeLabel">Due Time</label>
-            <div onclick="openDateTimePicker('edit-task-time')" class="dt-picker-wrap w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-sm justify-between gap-1">
-              <input type="time" id="edit-task-time" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-sm text-gray-800 dark:text-white p-0">
-              <i class="fas fa-chevron-down text-[10px] text-gray-400 pointer-events-none flex-shrink-0"></i>
+            <label class="flex items-center gap-1 text-xs font-semibold text-amber-600 dark:text-amber-400 mb-1">
+              <i class="fas fa-clock text-[11px]"></i>
+              <span data-i18n="dueTimeLabel">Due Time</span>
+            </label>
+            <div onclick="openDateTimePicker('edit-task-time')" class="dt-picker-wrap dt-time-pill w-full px-2.5 py-2 rounded-xl text-sm justify-between gap-1">
+              <input type="time" id="edit-task-time" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-xs sm:text-sm text-gray-800 dark:text-white p-0">
+              <i class="fas fa-clock text-[11px] text-amber-500 dark:text-amber-400 pointer-events-none flex-shrink-0"></i>
             </div>
           </div>
         </div>
@@ -1400,7 +1455,10 @@
         plannerSubtitleCountry: "Islamic occasions, {country} holidays & your plans",
         toneGroupBasic: "Basic", toneGroupOriental: "Oriental (Maqam)", toneGroupWestern: "Western / Modern",
         toneHijaz: "Oud · Hijaz", toneBayati: "Oud · Bayati", toneRast: "Qanun · Rast",
-        toneDing: "Clean Ding", toneArp: "Crystal Arpeggio", toneBell: "Soft Bell", toneMarimba: "Marimba Tap"
+        toneDing: "Clean Ding", toneArp: "Crystal Arpeggio", toneBell: "Soft Bell", toneMarimba: "Marimba Tap",
+        voiceOffline: "🌐 Voice input requires an internet connection. Please type your task while offline.",
+        shortDateLbl: "Date", shortTimeLbl: "Time",
+        qiblaTurnLeft: "↶ Turn {deg}° left", qiblaTurnRight: "↷ Turn {deg}° right"
       },
       ar: {
         myDay: "يومي", prayerReminders: "مواقيت الصلاة", qiblaNavigator: "محدد القبلة",
@@ -1559,7 +1617,10 @@
         plannerSubtitleCountry: "المناسبات الإسلامية وعطلات {country} وخططك",
         toneGroupBasic: "أساسية", toneGroupOriental: "شرقية (مقامات)", toneGroupWestern: "غربية / عصرية",
         toneHijaz: "عود · حجاز", toneBayati: "عود · بياتي", toneRast: "قانون · راست",
-        toneDing: "رنّة نقية", toneArp: "أربيجيو كريستالي", toneBell: "جرس هادئ", toneMarimba: "نقرة ماريمبا"
+        toneDing: "رنّة نقية", toneArp: "أربيجيو كريستالي", toneBell: "جرس هادئ", toneMarimba: "نقرة ماريمبا",
+        voiceOffline: "🌐 الإدخال الصوتي يتطلب اتصالاً بالإنترنت. يرجى كتابة المهمة يدوياً بدون اتصال.",
+        shortDateLbl: "التاريخ", shortTimeLbl: "الوقت",
+        qiblaTurnLeft: "↶ اتجه {deg}° يساراً", qiblaTurnRight: "↷ اتجه {deg}° يميناً"
       }
     };
 
@@ -1800,7 +1861,7 @@
           try { localStorage.setItem(k, String(payload.data[k])); } catch (e) {}
         });
         showToast(i18n[currentLang].restoreDone || '✅ Backup restored. Reloading…', 'success');
-        setTimeout(() => { window.location.href = window.location.pathname + '?v=59&t=' + Date.now(); }, 900);
+        setTimeout(() => { window.location.href = window.location.pathname + '?v=60&t=' + Date.now(); }, 900);
       };
       reader.onerror = () => showToast('❌ ' + (i18n[currentLang].restoreInvalid || 'That file is not an ABDO backup.'), 'error');
       reader.readAsText(file);
@@ -1955,6 +2016,29 @@
     function getTodayString() {
       const d = new Date();
       return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    }
+    function getTomorrowString() {
+      return formatDate(addDays(new Date(), 1));
+    }
+    let localStorageWriteOk = true;
+    function persistTasks() {
+      (tasks || []).forEach(t => { if (t && !t.id) t.id = newLocalId('t'); });
+      const json = JSON.stringify(tasks || []);
+      try {
+        localStorage.setItem('alfatore_tasks', json);
+        localStorageWriteOk = true;
+        return true;
+      } catch (e) {
+        try {
+          Object.keys(localStorage).forEach(k => { if (isCacheKey(k)) localStorage.removeItem(k); });
+          localStorage.setItem('alfatore_tasks', json);
+          localStorageWriteOk = true;
+          return true;
+        } catch (e2) {
+          localStorageWriteOk = false;
+          return false;
+        }
+      }
     }
     function formatDate(d) {
       return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
@@ -2227,29 +2311,49 @@
       };
       recognition.onerror = function(ev) {
         isRecording = false;
-        document.getElementById('mic-icon').className = 'fas fa-microphone text-lg';
-        if (ev.error === 'not-allowed') showToast('🎤 '+i18n[currentLang].voiceError, 'error');
-        else if (ev.error === 'no-speech') showToast('🎤 '+i18n[currentLang].voiceNoSpeech, 'info');
+        const micIc = document.getElementById('mic-icon');
+        if (micIc) micIc.className = 'fas fa-microphone text-base';
+        if (!navigator.onLine || ev.error === 'network' || ev.error === 'service-not-allowed') {
+          showToast(i18n[currentLang].voiceOffline, 'error');
+        } else if (ev.error === 'not-allowed') {
+          showToast('🎤 '+i18n[currentLang].voiceError, 'error');
+        } else if (ev.error === 'no-speech') {
+          showToast('🎤 '+i18n[currentLang].voiceNoSpeech, 'info');
+        }
       };
       recognition.onend = function() {
         isRecording = false;
-        document.getElementById('mic-icon').className = 'fas fa-microphone text-lg';
+        const micIc = document.getElementById('mic-icon');
+        if (micIc) micIc.className = 'fas fa-microphone text-base';
       };
     }
     function toggleVoiceInput() {
+      if (!navigator.onLine) {
+        if (isRecording && recognition) { try { recognition.stop(); } catch (e) {} }
+        isRecording = false;
+        const micIc = document.getElementById('mic-icon');
+        if (micIc) micIc.className = 'fas fa-microphone text-base';
+        showToast(i18n[currentLang].voiceOffline, 'error');
+        return;
+      }
       if (!recognition) { showToast('🎤 '+i18n[currentLang].voiceNotSupported, 'error'); return; }
       if (isRecording) { recognition.stop(); return; }
       recognition.lang = currentLang === 'ar' ? 'ar-SA' : 'en-US';
       try {
         recognition.start();
         isRecording = true;
-        document.getElementById('mic-icon').className = 'fas fa-microphone text-lg text-red-500';
+        document.getElementById('mic-icon').className = 'fas fa-microphone text-base text-red-500';
         showToast('🎤 '+i18n[currentLang].voiceListening, 'info');
-      } catch(e) {}
+      } catch(e) {
+        if (!navigator.onLine) showToast(i18n[currentLang].voiceOffline, 'error');
+      }
     }
 
     // ===== INIT =====
-    window.addEventListener('load', () => {
+    let appBootDone = false;
+    function bootApp() {
+      if (appBootDone) return;
+      appBootDone = true;
       migrateTaskSchema();
       document.getElementById('lang-select').value = currentLang;
       try {
@@ -2267,29 +2371,33 @@
       initSmartList();
       initVoiceInput();
       initClock();
-      initGeolocation();
       loadDarkMode();
       updateNotifButton();
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
-          try { reg.update(); } catch (e) {}
+          try { if (navigator.onLine) reg.update(); } catch (e) {}
         }).catch(() => {});
       }
-      // Local-first boot: show the app immediately, then re-key any legacy rows. The old flow
-      // waited on a Supabase session here, which is also why a slow CDN used to delay launch.
       showApp();
-      initCacheStore();       // cache lives in IndexedDB; user data stays in localStorage
+      initCacheStore();
+      initGeolocation();
       loadPlans();
       ensureTaskIds();
       updateBackupHint();
       populatePlannerYearSelect();
       showInstallButtonAlways();
       initCloudAuthAndSync();
-    });
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootApp);
+    } else {
+      bootApp();
+    }
+    window.addEventListener('load', bootApp);
 
     function checkForAppUpdate() {
       showToast(i18n[currentLang].checkingUpdateToast || '🔄 Checking for updates & reloading...', 'info');
-      const go = () => { window.location.href = window.location.pathname + '?v=59&t=' + Date.now(); };
+      const go = () => { window.location.href = window.location.pathname + '?v=60&t=' + Date.now(); };
       const wipe = (typeof caches !== 'undefined')
         ? caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k)))).catch(() => {})
         : Promise.resolve();
@@ -2502,8 +2610,18 @@
       const sb = document.getElementById('sidebar');
       const ov = document.getElementById('mobile-overlay');
       const ic = document.getElementById('menu-icon');
-      if (sidebarOpen) { sb.classList.add('open'); ov.classList.add('active'); ic.className = 'fas fa-times'; }
-      else { sb.classList.remove('open'); ov.classList.remove('active'); ic.className = 'fas fa-bars'; }
+      const fab = document.getElementById('mobile-menu-btn');
+      if (sidebarOpen) {
+        sb.classList.add('open');
+        ov.classList.add('active');
+        if (ic) ic.className = 'fas fa-times';
+        if (fab) fab.classList.add('hidden');
+      } else {
+        sb.classList.remove('open');
+        ov.classList.remove('active');
+        if (ic) ic.className = 'fas fa-bars';
+        if (fab) fab.classList.remove('hidden');
+      }
     }
 
     // ===== DARK MODE =====
@@ -2525,7 +2643,13 @@
     // ===== NOTIFICATIONS =====
     function requestNotificationPermission() {
       if ('Notification' in window) {
-        Notification.requestPermission().then(p => { updateNotifButton(); if (p === 'granted') showToast('✅ Notifications enabled!', 'success'); });
+        Notification.requestPermission().then(p => {
+          updateNotifButton();
+          if (p === 'granted') {
+            showToast('✅ Notifications enabled!', 'success');
+            try { if (window.__abdoPush && window.__abdoPush.scheduleSync) window.__abdoPush.scheduleSync('permission'); } catch (e) {}
+          }
+        });
       } else { showToast('❌ Notifications not supported', 'error'); }
     }
     function updateNotifButton() {
@@ -2546,11 +2670,11 @@
           icon: 'brand/abdo-icon-192-wb.png',
           vibrate: tag === 'prayer' ? [300, 100, 300] : [200, 100, 200]
         };
-        if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+        if ('serviceWorker' in navigator) {
           navigator.serviceWorker.ready.then(reg => {
-            reg.showNotification(title, options);
+            return reg.showNotification(title, options);
           }).catch(() => {
-            if ('Notification' in window) new Notification(title, options);
+            try { new Notification(title, options); } catch (e) {}
           });
         } else {
           try { new Notification(title, options); } catch(e) {}
@@ -2795,6 +2919,7 @@
       }
       if (dueTime && !dueDate) { dueDate = getTodayString(); nlDate = nlDate || dueDate; }
 
+      const nowMs = Date.now();
       const task = {
         id: newLocalId('t'),
         text: taskText, done: false,
@@ -2804,9 +2929,11 @@
         recurrence_end: document.getElementById('recurrence-end-date').value || null,
         recurrence_done_at: null,
         reminder_minutes: reminderVal !== '' ? parseInt(reminderVal) : null,
-        reminder_fired: false
+        reminder_fired: false,
+        updated_ms: nowMs
       };
-      tasks.unshift(task); localStorage.setItem('alfatore_tasks', JSON.stringify(tasks));
+      tasks.unshift(task);
+      persistTasks();
       clearTaskInputs();
       const badge = document.getElementById('nl-badge');
       if (badge) badge.classList.add('hidden');
@@ -2818,7 +2945,7 @@
         toastMsg = fmt.replace('{date}', dateStr).replace('{time}', timeStr).trim();
       }
       renderActiveSmartList(); showToast(toastMsg, 'success');
-      try { if (reminderVal !== '' && window.__abdoPush) window.__abdoPush.markInterested(); } catch (e) {}
+      try { if ((reminderVal !== '' || dueTime) && window.__abdoPush) window.__abdoPush.markInterested(); } catch (e) {}
       setTimeout(() => checkTaskReminders(new Date()), 500);
     }
 
@@ -2869,11 +2996,18 @@
       const t = tasks[editingTaskIndex];
       const newText = document.getElementById('edit-task-text').value.trim();
       if (!newText) { showToast('⚠️ Task text required', 'error'); return; }
+      const nextDate = document.getElementById('edit-task-date').value || null;
+      const nextTime = document.getElementById('edit-task-time').value || null;
+      if (nextDate !== t.due_date || nextTime !== t.due_time) {
+        t.reminder_fired = false;
+        t.snooze_until = null;
+      }
       t.text = newText;
-      t.due_date = document.getElementById('edit-task-date').value || null;
-      t.due_time = document.getElementById('edit-task-time').value || null;
+      t.due_date = nextDate;
+      t.due_time = nextTime;
       t.priority = editPriority;
-      localStorage.setItem('alfatore_tasks', JSON.stringify(tasks));
+      t.updated_ms = Date.now();
+      persistTasks();
       closeEditModal();
       renderActiveSmartList();
       showToast(i18n[currentLang].taskUpdated || '✅ Task updated!', 'success');
@@ -2881,16 +3015,18 @@
     }
     function toggleTask(i) {
       const t = tasks[i];
+      const nowMs = Date.now();
       if (!t.done && t.recurrence_type) {
-        t.done = true; t.status = 'done'; t.recurrence_done_at = new Date().toISOString();
+        t.done = true; t.status = 'done'; t.recurrence_done_at = new Date().toISOString(); t.updated_ms = nowMs;
         const next = calculateNextOccurrence(t);
         if (next) {
           const newTask = {
             id: newLocalId('t'),
-            text: t.text, done: false, due_date: next, priority: t.priority, status: 'pending',
+            text: t.text, done: false, due_date: next, due_time: t.due_time || null, priority: t.priority, status: 'pending',
             recurrence_type: t.recurrence_type, recurrence_interval: t.recurrence_interval,
             recurrence_weekdays: t.recurrence_weekdays || [], recurrence_end: t.recurrence_end,
-            recurrence_done_at: null
+            recurrence_done_at: null, reminder_minutes: t.reminder_minutes ?? null, reminder_fired: false,
+            updated_ms: nowMs
           };
           tasks.unshift(newTask);
         }
@@ -2898,8 +3034,9 @@
         t.done = !t.done; t.status = t.done ? 'done' : 'pending';
         if (t.done) t.snooze_until = null;
         if (!t.done) t.reminder_fired = false;
-        }
-      localStorage.setItem('alfatore_tasks', JSON.stringify(tasks));
+        t.updated_ms = nowMs;
+      }
+      persistTasks();
       renderActiveSmartList();
     }
     function calculateNextOccurrence(t) {
@@ -2923,19 +3060,34 @@
       const task = tasks[i];
       if (task && task.id) recordSyncDelete('task', task.id);
       tasks.splice(i, 1);
-      localStorage.setItem('alfatore_tasks', JSON.stringify(tasks));
+      persistTasks();
       renderActiveSmartList();
     }
     function clearCompleted() {
       const deleted = tasks.filter(t => t.done || t.status === 'cancelled');
       deleted.forEach(t => { if (t && t.id) recordSyncDelete('task', t.id); });
       tasks = tasks.filter(t => !t.done && t.status !== 'cancelled');
-      localStorage.setItem('alfatore_tasks', JSON.stringify(tasks));
+      persistTasks();
       renderActiveSmartList(); showToast('🧹 Cleared!', 'info');
     }
 
     // ===== GEOLOCATION & PRAYER TIMES =====
     function initGeolocation() {
+      try {
+        const savedLoc = JSON.parse(localStorage.getItem('alfaz_prayer_fetch_at') || 'null');
+        if (savedLoc && typeof savedLoc.lat === 'number' && typeof savedLoc.lng === 'number') {
+          lastGeoFix = { lat: savedLoc.lat, lng: savedLoc.lng };
+          userLat = savedLoc.lat;
+          userLng = savedLoc.lng;
+          document.getElementById('location-status').innerHTML = `<i class="fas fa-check-circle text-green-500"></i> ${i18n[currentLang].locLocked}: ${userLat.toFixed(2)}, ${userLng.toFixed(2)}`;
+          calculateQibla(userLat, userLng);
+          cacheReady.then(() => {
+            if (!Object.keys(prayerTimings || {}).length) {
+              fetchPrayerTimes(lastGeoFix.lat, lastGeoFix.lng);
+            }
+          });
+        }
+      } catch (e) {}
       if (!navigator.geolocation) return;
       navigator.geolocation.getCurrentPosition(
         pos => {
@@ -2945,12 +3097,15 @@
           calculateQibla(userLat, userLng);
         },
         () => {
+          if (lastGeoFix) {
+            cacheReady.then(() => fetchPrayerTimes(lastGeoFix.lat, lastGeoFix.lng));
+            return;
+          }
           document.getElementById('location-status').innerHTML = `<i class="fas fa-exclamation-triangle text-amber-500"></i> ${i18n[currentLang].locDenied}`;
-          // Mecca fallback: still honour a real fix the user already had, so a denied permission
-          // does not replace correct local times with Meccan ones.
-          if (lastGeoFix) { fetchPrayerTimes(lastGeoFix.lat, lastGeoFix.lng); return; }
-          fetchPrayerTimes(21.4225, 39.8262, { noCountry: true });
-        }
+          calculateQibla(21.4225, 39.8262);
+          cacheReady.then(() => fetchPrayerTimes(21.4225, 39.8262, { noCountry: true }));
+        },
+        { timeout: 8000, maximumAge: 600000 }
       );
     }
     // ---- prayer times carry the zone they belong to ----
@@ -3077,7 +3232,9 @@
       if (cached) {
         try { prayerTimesFromCache(JSON.parse(cached), ds); } catch(e) { prayerTimings = {}; }
         renderPrayerCards(); updateNextPrayer();
+        try { if (window.__abdoPush && window.__abdoPush.scheduleSync) window.__abdoPush.scheduleSync('prayers-cache'); } catch (e) {}
       }
+      if (!navigator.onLine) return;
       fetch(`https://api.aladhan.com/v1/timings/${ds}?latitude=${lat}&longitude=${lng}&method=5`)
         .then(r => r.json()).then(data => {
           const stored = prayerTimesToStore(data, ds);
@@ -3088,6 +3245,7 @@
           rememberPrayerFetch(lat, lng);
           cachedAt = Date.now();
           renderPrayerCards(); updateNextPrayer();
+          try { if (window.__abdoPush && window.__abdoPush.scheduleSync) window.__abdoPush.scheduleSync('prayers'); } catch (e) {}
         }).catch(() => { if (!cached) showToast('❌ Failed to load prayer times', 'error'); });
     }
 
@@ -3121,7 +3279,7 @@
 
         c.innerHTML += `
           <div class="prayer-card ${isNext?'next-prayer ring-2 ring-blue-400':''} bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-5 shadow-sm text-center flex flex-col items-center justify-center hover:shadow-lg transition relative ${isPast&&!isNext?'opacity-50':''}">
-            ${isNext?'<span class="absolute -top-2 -right-2 bg-blue-500 text-white text-xs px-2 py-0.5 rounded-full font-bold shadow">${i18n[currentLang].nextBadge}</span>':''}
+            ${isNext?`<span class="absolute -top-2 -right-2 bg-blue-500 text-white text-xs px-2 py-0.5 rounded-full font-bold shadow">${i18n[currentLang].nextBadge}</span>`:''}
             ${isPast&&!isNext?'<span class="absolute top-2 right-2 text-green-500"><i class="fas fa-check-circle"></i></span>':''}
             <div class="w-12 h-12 bg-gradient-to-br ${grads[name]} rounded-full flex items-center justify-center mb-3 text-white shadow-md">
               <i class="fas ${icons[name]} text-lg"></i>
@@ -3159,7 +3317,7 @@
       const marker = document.getElementById('qibla-marker');
       if (marker) {
         marker.classList.remove('hidden');
-        marker.innerHTML = '<div style="position:relative;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-114px);"><span style="font-size:16px;line-height:1;margin-bottom:2px;">🕋</span><div style="width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:14px solid #059669;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.3));"></div><div style="width:2px;height:68px;background:linear-gradient(to bottom,#059669,transparent);"></div></div>';
+        marker.innerHTML = '<div style="position:relative;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-118px);"><span style="font-size:18px;line-height:1;margin-bottom:2px;filter:drop-shadow(0 2px 3px rgba(0,0,0,0.28));">🕋</span><div style="width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:16px solid #059669;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.3));"></div><div style="width:3px;height:78px;border-radius:999px;background:linear-gradient(to bottom,#059669,#10b981 65%,transparent);"></div></div>';
         marker.style.transform = `rotate(${qiblaAngle}deg)`;
       }
       if (typeof updateCompass === 'function') updateCompass();
@@ -3168,6 +3326,7 @@
     // ===== CLOCK & ALARM =====
     let lastCheckedMinute = '';
     function initClock() {
+      setTimeout(() => checkPrayerAzanNow(new Date()), 2500);
       setTimeout(() => checkTaskReminders(new Date()), 3000);
       setTimeout(() => checkPlanReminders(new Date()), 3500);
       setInterval(() => {
@@ -3353,10 +3512,15 @@
       const nowMs = Date.now();
       if (nowMs - lastResumeSync >= 5000) {
         lastResumeSync = nowMs;
-        let stored = null;
-        try { stored = localStorage.getItem('alfatore_tasks'); } catch (e) {}
-        if (stored !== null && stored !== JSON.stringify(tasks || [])) {
-          try { const parsed = JSON.parse(stored); if (Array.isArray(parsed)) { tasks = parsed; ensureTaskIds(); renderActiveSmartList(); } } catch (e) {}
+        if (localStorageWriteOk) {
+          let stored = null;
+          try { stored = localStorage.getItem('alfatore_tasks'); } catch (e) {}
+          if (stored !== null && stored !== JSON.stringify(tasks || [])) {
+            try { const parsed = JSON.parse(stored); if (Array.isArray(parsed)) { tasks = parsed; ensureTaskIds(); renderActiveSmartList(); } } catch (e) {}
+          }
+        }
+        if (navigator.onLine && authToken && localStorage.getItem('alfaz_sync_pending') === '1') {
+          syncCloudNow(false);
         }
       }
       const now = new Date();
@@ -3494,7 +3658,7 @@
         if (!hhmm) continue;
         const parts = hhmm.split(':').map(Number);
         const pMins = parts[0] * 60 + parts[1];
-        if (nowMins === pMins && !wasAzanFired(p)) {
+        if (nowMins >= pMins && nowMins <= pMins + REMINDER_CATCHUP_MIN && !wasAzanFired(p)) {
           markAzanFired(p);
           triggerAzan(p);
         }
@@ -3533,6 +3697,7 @@
       azPlayer.src = src;
       azPlayer.volume = 1.0;
       azPlayer.muted = false;
+      try { azPlayer.load(); } catch (e) {}
       azPlayer.currentTime = 0;
       requestWakeLock();
       vibrate([200, 100, 200, 100, 200]);
@@ -5131,6 +5296,7 @@
 
     function selectOccasionDay(iso) {
       occSelectedIso = iso;
+      updatePlannerQuickChips();
       renderOccasionsCalendar();
     }
 
@@ -5425,7 +5591,13 @@
       if (!Array.isArray(userPlans)) userPlans = [];
     }
     function savePlans() {
-      try { localStorage.setItem('alfaz_plans', JSON.stringify(userPlans)); } catch (e) {}
+      (userPlans || []).forEach(p => { if (p && !p.id) p.id = newLocalId('p'); });
+      try { localStorage.setItem('alfaz_plans', JSON.stringify(userPlans)); } catch (e) {
+        try {
+          Object.keys(localStorage).forEach(k => { if (isCacheKey(k)) localStorage.removeItem(k); });
+          localStorage.setItem('alfaz_plans', JSON.stringify(userPlans));
+        } catch (e2) {}
+      }
     }
     function planColor(i) { return PLAN_COLORS[Math.abs(parseInt(i, 10) || 0) % PLAN_COLORS.length]; }
     function repeatLabel(r) {
@@ -5561,13 +5733,52 @@
       renderOccasionsCalendar();
       if (plannerView === 'year') renderPlannerYearGrid();
     }
+    function updatePlannerQuickChips() {
+      const todayIso = getTodayString();
+      const tomIso = getTomorrowString();
+      const tBtn = document.getElementById('planner-today-btn');
+      const mBtn = document.getElementById('planner-tomorrow-btn');
+      if (tBtn) tBtn.classList.toggle('active', occSelectedIso === todayIso);
+      if (mBtn) mBtn.classList.toggle('active', occSelectedIso === tomIso);
+    }
     function goToPlannerToday() {
       const d = new Date();
       occYear = d.getFullYear(); occMonth = d.getMonth(); occSelectedIso = getTodayString();
       plannerWeekStart = weekStartFor(d);
+      populatePlannerYearSelect();
+      updatePlannerQuickChips();
       renderOccasionsCalendar();
       if (plannerView === 'week') renderPlannerWeek();
       if (plannerView === 'year') renderPlannerYearGrid();
+    }
+    function goToPlannerTomorrow() {
+      const d = addDays(new Date(), 1);
+      occYear = d.getFullYear(); occMonth = d.getMonth(); occSelectedIso = formatDate(d);
+      plannerWeekStart = weekStartFor(d);
+      populatePlannerYearSelect();
+      updatePlannerQuickChips();
+      renderOccasionsCalendar();
+      if (plannerView === 'week') renderPlannerWeek();
+      if (plannerView === 'year') renderPlannerYearGrid();
+    }
+    function updatePlanModalQuickChips() {
+      const dEl = document.getElementById('plan-date');
+      const val = (dEl && dEl.value) || '';
+      const qToday = document.getElementById('plan-quick-today');
+      const qTom = document.getElementById('plan-quick-tomorrow');
+      if (qToday) qToday.classList.toggle('active', val === getTodayString());
+      if (qTom) qTom.classList.toggle('active', val === getTomorrowString());
+    }
+    function setPlanQuickDate(offsetDays) {
+      const dEl = document.getElementById('plan-date');
+      if (!dEl) return;
+      dEl.value = offsetDays === 1 ? getTomorrowString() : getTodayString();
+      updatePlanModalQuickChips();
+      updatePlanHijriLabel();
+    }
+    function onPlanDateInput() {
+      updatePlanModalQuickChips();
+      updatePlanHijriLabel();
     }
     function populatePlannerYearSelect() {
       const sel = document.getElementById('planner-year-select');
@@ -5598,6 +5809,7 @@
         tEl.value = ''; dEl.value = iso; tmEl.value = ''; nEl.value = ''; rEl.value = 'none';
         selectedPlanColor = userPlans.length % PLAN_COLORS.length;
       }
+      updatePlanModalQuickChips();
       updatePlanHijriLabel();
       const repEl0 = document.getElementById('plan-repeat');
       updatePlanIntervalOptions((p && p.repeat) || 'none');
@@ -5649,8 +5861,9 @@
         if (tmEl) { tmEl.focus(); tmEl.classList.add('ring-2', 'ring-red-400'); setTimeout(() => tmEl.classList.remove('ring-2', 'ring-red-400'), 1600); }
         return;
       }
+      const nowPlanMs = Date.now();
       const plan = {
-        id: editingPlanId || ('p' + Date.now() + Math.random().toString(36).slice(2, 7)),
+        id: editingPlanId || ('p' + nowPlanMs + Math.random().toString(36).slice(2, 7)),
         title: title,
         date: date,
         time: (tmEl && tmEl.value) || '',
@@ -5662,7 +5875,8 @@
         reminder_minutes: (function(){ const el=document.getElementById('plan-reminder'); return (el && el.value !== '') ? parseInt(el.value,10) : null; })(),
         reminder_fired: false,
         color: selectedPlanColor,
-        created: Date.now()
+        created: nowPlanMs,
+        updated_ms: nowPlanMs
       };
       if (editingPlanId) {
         const i = userPlans.findIndex(x => x.id === editingPlanId);
@@ -5841,6 +6055,53 @@
     let compassSensorMode = 'manual';
     let compassDialCssDeg = null;
     let qiblaWasAligned = false;
+    let compassAbsSensor = null;
+    let compassQuatActive = false;
+
+    const WMM_GH = [
+      [1,0,-29351.8,0],[1,1,-1410.8,4545.4],
+      [2,0,-2556.6,0],[2,1,2951.1,-3133.6],[2,2,1649.3,-815.1],
+      [3,0,1361.0,0],[3,1,-2404.1,-56.6],[3,2,1243.8,237.5],[3,3,453.6,-549.5],
+      [4,0,895.0,0],[4,1,799.5,278.6],[4,2,55.7,-133.9],[4,3,-281.1,212.0],[4,4,12.1,-375.6]
+    ];
+    function getMagneticDeclination(lat, lng) {
+      if (lat === null || lat === undefined || lng === null || lng === undefined || isNaN(lat) || isNaN(lng)) return 0;
+      const r = Math.PI / 180;
+      const th = (90 - Math.max(-89.5, Math.min(89.5, lat))) * r;
+      const ph = lng * r;
+      const ct = Math.cos(th), st = Math.max(1e-6, Math.sin(th));
+      const P = [[1,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]];
+      const dP = [[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]];
+      for (let n = 1; n <= 4; n++) {
+        P[n][n] = st * P[n - 1][n - 1];
+        dP[n][n] = ct * P[n - 1][n - 1] + st * dP[n - 1][n - 1];
+        P[n][n - 1] = ct * P[n - 1][n - 1];
+        dP[n][n - 1] = -st * P[n - 1][n - 1] + ct * dP[n - 1][n - 1];
+        for (let m = 0; m <= n - 2; m++) {
+          const k = ((n - 1) * (n - 1) - m * m) / ((2 * n - 1) * (2 * n - 3));
+          P[n][m] = ct * P[n - 1][m] - k * P[n - 2][m];
+          dP[n][m] = -st * P[n - 1][m] + ct * dP[n - 1][m] - k * dP[n - 2][m];
+        }
+      }
+      const S = [[1,1,1,1,1],[1,1,1,1,1],[1,1,1,1,1],[1,1,1,1,1],[1,1,1,1,1]];
+      for (let n = 1; n <= 4; n++) {
+        S[n][0] = S[n - 1][0] * (2 * n - 1) / n;
+        S[n][1] = S[n][0] * Math.sqrt(n * 2 / (n + 1));
+        for (let m = 2; m <= n; m++) {
+          S[n][m] = S[n][m - 1] * Math.sqrt((n - m + 1) / (n + m));
+        }
+      }
+      let Bx = 0, By = 0;
+      for (let i = 0; i < WMM_GH.length; i++) {
+        const [n, m, g, h] = WMM_GH[i];
+        const p = P[n][m] * S[n][m];
+        const dp = dP[n][m] * S[n][m];
+        const cm = Math.cos(m * ph), sm = Math.sin(m * ph);
+        Bx += (g * cm + h * sm) * dp;
+        if (m > 0) By += m * (g * sm - h * cm) * p / st;
+      }
+      return Math.atan2(By, Bx) * (180 / Math.PI);
+    }
 
     function renderCompassSensorStatus() {
       const el = document.getElementById('compass-sensor-status');
@@ -5858,6 +6119,36 @@
       }
     }
 
+    function startAbsoluteOrientationSensor() {
+      if (compassAbsSensor || typeof window.AbsoluteOrientationSensor !== 'function') return;
+      try {
+        const sensor = new window.AbsoluteOrientationSensor({ frequency: 30, referenceFrame: 'device' });
+        sensor.addEventListener('reading', () => {
+          const q = sensor.quaternion;
+          if (!q || q.length < 4) return;
+          const h = getHeadingFromQuaternion(q[0], q[1], q[2], q[3]);
+          if (h === null || isNaN(h)) return;
+          compassQuatActive = true;
+          compassSensorAbsolute = true;
+          if (compassSensorMode !== 'absolute') {
+            compassSensorMode = 'absolute';
+            renderCompassSensorStatus();
+          }
+          const decl = (userLat !== null) ? getMagneticDeclination(userLat, userLng) : 0;
+          compassHeading = ((h + decl) % 360 + 360) % 360;
+          updateCompass(false);
+        });
+        sensor.addEventListener('error', () => {
+          compassQuatActive = false;
+          compassAbsSensor = null;
+        });
+        sensor.start();
+        compassAbsSensor = sensor;
+      } catch (e) {
+        compassAbsSensor = null;
+      }
+    }
+
     function initCompass() {
       const dial = document.getElementById('compass-dial');
       renderCompassSensorStatus();
@@ -5870,9 +6161,8 @@
       if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
         renderCompassSensorStatus();
       } else {
-        if ('ondeviceorientationabsolute' in window) {
-          window.addEventListener('deviceorientationabsolute', handleAbsoluteOrientation, true);
-        }
+        startAbsoluteOrientationSensor();
+        window.addEventListener('deviceorientationabsolute', handleAbsoluteOrientation, true);
         window.addEventListener('deviceorientation', handleOrientation, true);
       }
       updateCompass();
@@ -5903,7 +6193,6 @@
     }
 
     function requestDeviceOrientation() {
-      compassSensorAbsolute = false;
       compassDialCssDeg = null;
       if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
         DeviceOrientationEvent.requestPermission().then(p => {
@@ -5915,9 +6204,8 @@
           }
         }).catch(() => showToast('⚠️ Compass permission denied','error'));
       } else {
-        if ('ondeviceorientationabsolute' in window) {
-          window.addEventListener('deviceorientationabsolute', handleAbsoluteOrientation, true);
-        }
+        startAbsoluteOrientationSensor();
+        window.addEventListener('deviceorientationabsolute', handleAbsoluteOrientation, true);
         window.addEventListener('deviceorientation', handleOrientation, true);
         showToast('🧭 Compass active!','success');
       }
@@ -5931,8 +6219,61 @@
       return 0;
     }
 
+    function compute3DHeadingFromMatrix(r00, r01, r02, r10, r11, r12, r20, r21, r22) {
+      const scrRad = getScreenOrientationAngle() * (Math.PI / 180);
+      const sx = Math.sin(scrRad), sy = Math.cos(scrRad);
+
+      const upE = r00 * sx + r01 * sy;
+      const upN = r10 * sx + r11 * sy;
+      const upU = r20 * sx + r21 * sy;
+
+      const camE = -r02;
+      const camN = -r12;
+
+      const faceSign = r22 >= -0.15 ? 1 : -1;
+      const aE = upE * faceSign;
+      const aN = upN * faceSign;
+
+      const absPitch = Math.abs(upU);
+      const lenA = Math.hypot(aE, aN);
+      const lenB = Math.hypot(camE, camN);
+
+      let east = 0, north = 0;
+      if (absPitch <= 0.7071 && lenA > 1e-4) {
+        east = aE;
+        north = aN;
+      } else if (absPitch >= 0.9659 || lenA <= 1e-4) {
+        if (lenB <= 1e-4) return null;
+        east = camE;
+        north = camN;
+      } else if (lenB <= 1e-4) {
+        east = aE;
+        north = aN;
+      } else {
+        const t = Math.max(0, Math.min(1, (absPitch - 0.7071) / (0.9659 - 0.7071)));
+        const w = t * t * (3 - 2 * t);
+        east = (1 - w) * (aE / lenA) + w * (camE / lenB);
+        north = (1 - w) * (aN / lenA) + w * (camN / lenB);
+      }
+
+      if (Math.hypot(east, north) < 1e-4) return null;
+      return (Math.atan2(east, north) * (180 / Math.PI) + 360) % 360;
+    }
+
+    function getHeadingFromQuaternion(qx, qy, qz, qw) {
+      const x2 = qx + qx, y2 = qy + qy, z2 = qz + qz;
+      const xx = qx * x2, xy = qx * y2, xz = qx * z2;
+      const yy = qy * y2, yz = qy * z2, zz = qz * z2;
+      const wx = qw * x2, wy = qw * y2, wz = qw * z2;
+      return compute3DHeadingFromMatrix(
+        1 - (yy + zz), xy - wz, xz + wy,
+        xy + wz, 1 - (xx + zz), yz - wx,
+        xz - wy, yz + wx, 1 - (xx + yy)
+      );
+    }
+
     function getTiltCompensatedHeading(alpha, beta, gamma) {
-      if (alpha === null || alpha === undefined) return null;
+      if (alpha === null || alpha === undefined || isNaN(alpha)) return null;
       const degToRad = Math.PI / 180;
       const a = alpha * degToRad;
       const b = (beta || 0) * degToRad;
@@ -5940,32 +6281,15 @@
       const cA = Math.cos(a), sA = Math.sin(a);
       const cB = Math.cos(b), sB = Math.sin(b);
       const cG = Math.cos(g), sG = Math.sin(g);
-
-      const ey = -sA * cB;
-      const ny = cA * cB;
-      const ez = -cA * sG - sA * sB * cG;
-      const nz = -sA * sG + cA * sB * cG;
-
-      const absBeta = Math.abs(beta || 0);
-      let east = ey, north = ny;
-      if (absBeta >= 80) {
-        east = ez;
-        north = nz;
-      } else if (absBeta > 65) {
-        const w = (absBeta - 65) / 15;
-        const ly = Math.hypot(ey, ny) || 1;
-        const lz = Math.hypot(ez, nz) || 1;
-        east = (1 - w) * (ey / ly) + w * (ez / lz);
-        north = (1 - w) * (ny / ly) + w * (nz / lz);
-      }
-
-      if (Math.hypot(east, north) < 1e-4) return null;
-      let heading = Math.atan2(east, north) * (180 / Math.PI);
-      heading = (heading + getScreenOrientationAngle() + 360) % 360;
-      return heading;
+      return compute3DHeadingFromMatrix(
+        cA * cG - sA * sB * sG, -sA * cB, cA * sG + sA * sB * cG,
+        sA * cG + cA * sB * sG,  cA * cB, sA * sG - cA * sB * cG,
+        -cB * sG,                sB,      cB * cG
+      );
     }
 
     function handleAbsoluteOrientation(e) {
+      if (compassQuatActive) return;
       if (!e || e.alpha === null || e.alpha === undefined) return;
       compassSensorAbsolute = true;
       if (compassSensorMode !== 'absolute') {
@@ -5974,20 +6298,23 @@
       }
       const h = getTiltCompensatedHeading(e.alpha, e.beta, e.gamma);
       if (h !== null && !isNaN(h)) {
-        compassHeading = h;
+        const decl = (userLat !== null) ? getMagneticDeclination(userLat, userLng) : 0;
+        compassHeading = ((h + decl) % 360 + 360) % 360;
         updateCompass(false);
       }
     }
 
     function handleOrientation(e) {
-      if (!e) return;
-      if (e.webkitCompassHeading !== undefined && e.webkitCompassHeading !== null && !isNaN(e.webkitCompassHeading)) {
+      if (!e || compassQuatActive) return;
+      if (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading) && e.webkitCompassHeading >= 0) {
+        if (typeof e.webkitCompassAccuracy === 'number' && e.webkitCompassAccuracy < 0) return;
         compassSensorAbsolute = true;
         if (compassSensorMode !== 'absolute') {
           compassSensorMode = 'absolute';
           renderCompassSensorStatus();
         }
-        compassHeading = (e.webkitCompassHeading + getScreenOrientationAngle() + 360) % 360;
+        const decl = (userLat !== null) ? getMagneticDeclination(userLat, userLng) : 0;
+        compassHeading = ((e.webkitCompassHeading + decl + getScreenOrientationAngle()) % 360 + 360) % 360;
         updateCompass(false);
         return;
       }
@@ -6016,7 +6343,9 @@
         compassDialCssDeg = targetDeg;
       } else {
         const diff = (((targetDeg - compassDialCssDeg) % 360) + 540) % 360 - 180;
-        compassDialCssDeg += diff * 0.25;
+        const absDiff = Math.abs(diff);
+        const smooth = absDiff < 1.8 ? 0.12 : (absDiff > 25 ? 0.38 : 0.24);
+        compassDialCssDeg += diff * smooth;
       }
       dial.style.transform = `rotate(${compassDialCssDeg.toFixed(2)}deg)`;
 
@@ -6027,9 +6356,21 @@
       const ring = document.getElementById('compass-outer-ring');
       const pill = document.getElementById('qibla-aligned-pill');
       if (userLat !== null || qiblaAngle > 0) {
-        const errDeg = Math.abs((((shownHeading - qiblaAngle) % 360) + 540) % 360 - 180);
+        const signedErr = (((qiblaAngle - shownHeading) % 360) + 540) % 360 - 180;
+        const errDeg = Math.abs(signedErr);
         const aligned = errDeg <= 5;
-        if (pill) pill.classList.toggle('hidden', !aligned);
+        if (pill) {
+          const t = i18n[currentLang] || i18n.en;
+          pill.classList.remove('hidden');
+          if (aligned) {
+            pill.textContent = t.qiblaAlignedBadge;
+            pill.className = 'mt-4 px-4 py-1.5 rounded-full bg-emerald-600 text-white text-xs font-extrabold shadow-md animate-pulse';
+          } else {
+            const turnFmt = signedErr > 0 ? t.qiblaTurnRight : t.qiblaTurnLeft;
+            pill.textContent = turnFmt.replace('{deg}', String(Math.round(errDeg)));
+            pill.className = 'mt-4 px-4 py-1.5 rounded-full bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 text-xs font-semibold shadow-sm';
+          }
+        }
         if (ring) {
           ring.classList.toggle('border-emerald-500', aligned);
           ring.classList.toggle('dark:border-emerald-500', aligned);
@@ -6077,17 +6418,40 @@
       try {
         const origSet = Storage.prototype.setItem;
         Storage.prototype.setItem = function(k, v) {
-          origSet.call(this, k, v);
+          try {
+            origSet.call(this, k, v);
+          } catch (quotaErr) {
+            if (this === window.localStorage && !isCacheKey(k)) {
+              try {
+                Object.keys(window.localStorage).forEach(ck => {
+                  if (isCacheKey(ck) || ck.indexOf('alfaz_azan_20') === 0 || ck.indexOf('alfaz_plan_rem_') === 0) {
+                    window.localStorage.removeItem(ck);
+                  }
+                });
+              } catch (e2) {}
+              origSet.call(this, k, v);
+            } else {
+              throw quotaErr;
+            }
+          }
           if (this !== window.localStorage || syncApplyingRemote) return;
           if (SYNC_KV_KEYS.indexOf(k) > -1) {
             try {
               const meta = JSON.parse(origSet ? (localStorage.getItem(SYNC_KV_META_KEY) || '{}') : '{}') || {};
               meta[k] = Date.now();
               origSet.call(window.localStorage, SYNC_KV_META_KEY, JSON.stringify(meta));
+              origSet.call(window.localStorage, 'alfaz_sync_pending', '1');
             } catch (e) {}
             scheduleCloudSync();
+            if (k === 'alfatore_lang') {
+              try { if (window.__abdoPush && window.__abdoPush.scheduleSync) window.__abdoPush.scheduleSync('lang'); } catch (e) {}
+            }
           } else if (k === 'alfatore_tasks' || k === 'alfaz_plans' || k === 'alfaz_custom_lib') {
+            try { origSet.call(window.localStorage, 'alfaz_sync_pending', '1'); } catch (e) {}
             scheduleCloudSync();
+            if (k === 'alfatore_tasks' || k === 'alfaz_plans') {
+              try { if (window.__abdoPush && window.__abdoPush.scheduleSync) window.__abdoPush.scheduleSync(k); } catch (e) {}
+            }
           }
         };
       } catch (e) {}
@@ -6159,20 +6523,22 @@
     function stampCollectionChanges(arr, prefix, fpMap, sinceMs, nowMs) {
       const out = [];
       let mutated = false;
+      const effNowMs = Math.max(nowMs, sinceMs + 1);
       (arr || []).forEach(item => {
         if (!item || typeof item !== 'object') return;
         if (!item.id) { item.id = newLocalId(prefix); mutated = true; }
         const key = prefix + ':' + item.id;
         const fp = itemFingerprint(item);
-        if (fpMap[key] !== fp) {
-          item.updated_ms = nowMs;
+        const isDirty = (fpMap[key] !== fp);
+        if (isDirty) {
+          item.updated_ms = Math.max(item.updated_ms || 0, effNowMs);
           fpMap[key] = fp;
           mutated = true;
         } else if (!item.updated_ms) {
-          item.updated_ms = nowMs;
+          item.updated_ms = effNowMs;
           mutated = true;
         }
-        if (sinceMs === 0 || (item.updated_ms || 0) > sinceMs) {
+        if (isDirty || sinceMs === 0 || (item.updated_ms || 0) > sinceMs) {
           out.push(item);
         }
       });
@@ -6181,6 +6547,7 @@
 
     function scheduleCloudSync() {
       if (!authToken) return;
+      try { syncApplyingRemote = true; localStorage.setItem('alfaz_sync_pending', '1'); syncApplyingRemote = false; } catch (e) { syncApplyingRemote = false; }
       if (!navigator.onLine) {
         syncStatusState = 'offline';
         updateAuthUiState();
@@ -6261,6 +6628,7 @@
           localStorage.setItem(SYNC_FP_KEY, JSON.stringify(fpMap));
           localStorage.setItem(SYNC_SINCE_KEY, String(resp.server_ms || nowMs));
           localStorage.setItem(SYNC_TOMB_KEY, '[]');
+          localStorage.removeItem('alfaz_sync_pending');
 
           if (resp.user) {
             authUser = resp.user;
@@ -6338,6 +6706,7 @@
       }
       if (authToken && authUser && authUser.uid) {
         window.currentUser = { id: authUser.uid, email: authUser.email, name: authUser.name, tier: authUser.tier };
+        if (!navigator.onLine) syncStatusState = 'offline';
       } else {
         window.currentUser = null;
       }
@@ -6346,6 +6715,7 @@
 
       window.addEventListener('online', () => {
         if (authToken) syncCloudNow(false);
+        try { if (window.__abdoPush && window.__abdoPush.scheduleSync) window.__abdoPush.scheduleSync('online'); } catch (e) {}
       });
       window.addEventListener('offline', () => {
         if (authToken) { syncStatusState = 'offline'; updateAuthUiState(); }

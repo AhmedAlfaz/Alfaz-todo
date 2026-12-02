@@ -18,6 +18,8 @@
   var cfg = null;
   var osReady = false;
   var lastSynced = 0;
+  var pendingSyncTimer = null;
+  var MIN_SYNC_GAP_MS = 15000;
 
   function ls(k, v) {
     try {
@@ -158,21 +160,23 @@
   // beats no nudge; exact times for tasks and plans are not approximated at all.
   function buildEvents() {
     var ev = [], now = new Date();
+    var ar = (typeof currentLang === 'string' && currentLang === 'ar');
     try {
       if (typeof prayerTimings === 'object' && prayerTimings) {
         var keep = { Fajr: 1, Dhuhr: 1, Asr: 1, Maghrib: 1, Isha: 1 };
         for (var d = 0; d < 7; d++) {
           for (var p in prayerTimings) {
             if (!keep[p]) continue;
-            var t = String(prayerTimings[p] || '').split(':');
-            if (t.length < 2) continue;
+            var t = String(prayerTimings[p] || '').match(/(\d{1,2}):(\d{2})/);
+            if (!t) continue;
             var day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d,
-                              +t[0], +t[1] - (cfg.leadMinutes || 0), 0, 0);
-            if (day.getTime() < Date.now() - 60000) continue;      // never queue the past
+                              +t[1], +t[2] - (cfg.leadMinutes || 0), 0, 0);
+            if (day.getTime() < Date.now() - 60000) continue;
             if (ev.length >= (cfg.maxEvents || 60)) break;
+            var pDisp = (ar && typeof prayerNamesAr === 'object' && prayerNamesAr && prayerNamesAr[p]) ? prayerNamesAr[p] : p;
             ev.push({ id: 'p:' + p + ':' + isoDay(day), send_at: Math.floor(day.getTime() / 1000),
-                      title: '🕌 ' + p,
-                      body: p + ' — ' + (currentLang === 'ar' ? 'حان وقت الصلاة' : 'time to pray'),
+                      title: '🕌 ' + pDisp,
+                      body: pDisp + ' — ' + (ar ? 'حان وقت الصلاة' : 'time to pray'),
                       link: './' });
           }
         }
@@ -181,9 +185,11 @@
         for (var i = 0; i < tasks.length && ev.length < 120; i++) {
           var tk = tasks[i];
           if (!tk || tk.completed || tk.done || tk.status === 'cancelled') continue;
+          if (tk.reminder_fired && !tk.snooze_until) continue;
           var at = taskFireTime(tk);
           if (!at || at.getTime() < Date.now() - 60000) continue;
-          ev.push({ id: 't:' + tk.due_date + ':' + String(tk.text || '').slice(0, 24),
+          var tid = tk.id ? String(tk.id) : (tk.due_date + ':' + String(tk.text || '').slice(0, 24));
+          ev.push({ id: 't:' + tid,
                     send_at: Math.floor(at.getTime() / 1000), title: '✅',
                     body: String(tk.text || '').slice(0, 120), link: './' });
         }
@@ -191,15 +197,17 @@
       if (typeof userPlans === 'object' && userPlans) {
         for (var j = 0; j < userPlans.length && ev.length < 120; j++) {
           var pl = userPlans[j];
-          if (!pl || !pl.date) continue;
-          if (pl.reminder_minutes === null || pl.reminder_minutes === undefined) continue;
+          if (!pl || !pl.date || !pl.time) continue;
+          var plRem = (pl.reminder_minutes !== null && pl.reminder_minutes !== undefined) ? (+pl.reminder_minutes) : 0;
           for (var k = 0; k < 7; k++) {
             var dd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + k);
             var iso = isoDay(dd);
             if (typeof planOccursOnDate === 'function' && !planOccursOnDate(pl, iso)) continue;
-            var hm = String(pl.time || '09:00').split(':');
+            if (typeof planDoneOn === 'function' && planDoneOn(pl, iso)) continue;
+            var hm = String(pl.time).match(/(\d{1,2}):(\d{2})/);
+            if (!hm) continue;
             var fire = new Date(dd.getFullYear(), dd.getMonth(), dd.getDate(),
-                                +hm[0], +hm[1] - (pl.reminder_minutes || 0), 0, 0);
+                                +hm[1], +hm[2] - plRem, 0, 0);
             if (fire.getTime() < Date.now() - 60000) continue;
             if (ev.length >= 120) break;
             ev.push({ id: 'pl:' + pl.id + ':' + iso, send_at: Math.floor(fire.getTime() / 1000),
@@ -207,7 +215,7 @@
           }
         }
       }
-    } catch (e) { /* a malformed plan must not break the app */ }
+    } catch (e) {}
     return ev;
   }
 
@@ -216,28 +224,49 @@
   }
   function taskFireTime(tk) {
     try {
-      // A snooze is its own instant (added in v52 with the reminder fix) and wins over the
-      // reminder offset: the user already said "not now, at 09:15".
       if (tk.snooze_until) {
         var sm = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(String(tk.snooze_until));
         if (sm) return new Date(+sm[1], +sm[2] - 1, +sm[3], +sm[4], +sm[5], 0, 0);
       }
-      if (tk.reminder_minutes === null || tk.reminder_minutes === undefined) return null;
       if (!tk.due_date || !tk.due_time) return null;
+      var rm = (tk.reminder_minutes !== null && tk.reminder_minutes !== undefined) ? (+tk.reminder_minutes) : 0;
       var parts = String(tk.due_date).split('-');
-      var t = String(tk.due_time).split(':');
-      var base = new Date(+parts[0], +parts[1] - 1, +parts[2], +t[0], +t[1], 0, 0);
-      base.setMinutes(base.getMinutes() - (+tk.reminder_minutes));
+      var t = String(tk.due_time).match(/(\d{1,2}):(\d{2})/);
+      if (parts.length < 3 || !t) return null;
+      var base = new Date(+parts[0], +parts[1] - 1, +parts[2], +t[1], +t[2], 0, 0);
+      base.setMinutes(base.getMinutes() - rm);
       return base;
     } catch (e) { return null; }
   }
 
-  // ---- hand the schedule to our own sender ----
-  function syncPush() {
-    if (!cfg || !cfg.syncUrl || state() !== 'on') return Promise.resolve(null);
-    if (Date.now() - lastSynced < 30000) return Promise.resolve(null);
+  function scheduleSync(reason) {
+    if (!cfg || !cfg.syncUrl || state() !== 'on') return;
+    if (pendingSyncTimer) clearTimeout(pendingSyncTimer);
+    var elapsed = Date.now() - lastSynced;
+    var waitMs = elapsed < MIN_SYNC_GAP_MS ? Math.max(1200, MIN_SYNC_GAP_MS - elapsed + 100) : 1200;
+    pendingSyncTimer = setTimeout(function () {
+      pendingSyncTimer = null;
+      syncPush(reason || 'scheduled');
+    }, waitMs);
+  }
+
+  function syncPush(reason) {
+    if (!cfg || !cfg.syncUrl) return Promise.resolve(null);
+    var isClear = (reason === 'disable' || reason === 'signout');
+    if (!isClear && state() !== 'on') return Promise.resolve(null);
+    var urgent = (reason === 'enable' || isClear);
+    if (!urgent && Date.now() - lastSynced < MIN_SYNC_GAP_MS) {
+      scheduleSync(reason);
+      return Promise.resolve(null);
+    }
+    if (pendingSyncTimer) { clearTimeout(pendingSyncTimer); pendingSyncTimer = null; }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return Promise.resolve(null);
+    }
     var ev = [];
-    try { ev = buildEvents(); } catch (e) {}
+    if (!isClear) {
+      try { ev = buildEvents(); } catch (e) {}
+    }
     var body = { uid: pushUid(), token: '', player: playerId() || pushUid(), events: ev };
     lastSynced = Date.now();
     var prep = deriveToken(body.uid, cfg.appId).then(function (t) { body.token = t; return body; });
@@ -246,7 +275,7 @@
     })
       .then(function (r) { return r.json().catch(function () { return {}; }); })
       .then(function (j) { try { window.__abdoPush.lastSync = j; } catch (e) {} return j; })
-      .catch(function () { return null; });   // offline/blocked: the in-app alarms still work
+      .catch(function () { return null; });
   }
 
   // The prompt is earned, never assumed: at most once per install, never while snoozed, never
@@ -257,7 +286,7 @@
     try {
       hasReason = !!(document.getElementById('plan-reminder') && document.getElementById('plan-reminder').value) ||
                   (typeof tasks === 'object' && tasks && tasks.some(function (t) {
-                    return t && t.reminder_minutes !== undefined && t.reminder_minutes !== null && !t.done;
+                    return t && ((t.reminder_minutes !== undefined && t.reminder_minutes !== null) || !!t.due_time) && !t.done;
                   }));
     } catch (e) {}
     if (!hasReason) return;
@@ -441,7 +470,7 @@
     cfg = pc;
     try {
       window.__abdoPush = { cfg: cfg, state: state, decided: decided, buildEvents: buildEvents,
-                            sync: syncPush, uid: pushUid, markInterested: markInterested,
+                            sync: syncPush, scheduleSync: scheduleSync, uid: pushUid, markInterested: markInterested,
                             maybeAsk: maybeAsk, enable: enable, disable: disable };
     } catch (e) {}
     initOneSignal();
