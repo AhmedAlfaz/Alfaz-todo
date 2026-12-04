@@ -60,9 +60,9 @@
     .items-center { align-items: center; }
     .justify-between { justify-content: space-between; }
     .justify-center { justify-content: center; }
-    .h-screen { height: 100vh; }
+    .h-screen { height: 100vh; height: 100dvh; }
     .overflow-hidden { overflow: hidden; }
-    .overflow-y-auto { overflow-y: auto; }
+    .overflow-y-auto { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
     .fixed { position: fixed; }
     .inset-0 { top: 0; right: 0; bottom: 0; left: 0; }
     .relative { position: relative; }
@@ -87,6 +87,7 @@
     .text-gray-500 { color: #6b7280; }
     .border { border: 1px solid #e5e7eb; }
     .shadow-sm { box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+    button, a, select, input, textarea, label { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     button { cursor: pointer; }
     .menu-fab { position: fixed; top: 1rem; left: 1rem; }
     [dir="rtl"] .menu-fab { left: auto; right: 1rem; }
@@ -100,7 +101,7 @@
     #task-list { padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
     #occasions-month-list { margin-bottom: 24px; }
     @media (min-width: 768px) { .bottom-nav { left: 16rem; right: 0; } [dir="rtl"] .bottom-nav { left: 0; right: 16rem; } #app-main { padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px)); } #task-list { padding-bottom: 64px; } }
-    #sidebar { width: 16rem; height: 100vh; overflow-y: auto; background: #fff; border-right: 1px solid #e5e7eb; }
+    #sidebar { width: 16rem; height: 100vh; height: 100dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; background: #fff; border-right: 1px solid #e5e7eb; }
     [dir="rtl"] #sidebar { border-right: none; border-left: 1px solid #e5e7eb; }
     main { flex: 1; background: #f9fafb; }
     .dark body, .dark { background: #111827; color: #e5e7eb; }
@@ -125,7 +126,7 @@
     .dark ::-webkit-scrollbar-thumb { background: #475569; }
     .mobile-overlay { display: none; }
     @media (max-width: 767.98px) {
-      #sidebar.sidebar { transform: translateX(-100%); position: fixed; left: 0; right: auto; top: 0; z-index: 50; height: 100vh; }
+      #sidebar.sidebar { transform: translateX(-100%); position: fixed; left: 0; right: auto; top: 0; z-index: 50; height: 100vh; height: 100dvh; }
       #sidebar.sidebar.open { transform: translateX(0) !important; }
       [dir="rtl"] #sidebar.sidebar { left: auto !important; right: 0 !important; transform: translateX(100%); }
       [dir="rtl"] #sidebar.sidebar.open { left: auto !important; right: 0 !important; transform: translateX(0) !important; }
@@ -184,6 +185,21 @@
     .quick-date-chip { padding: 0.3rem 0.7rem; border-radius: 0.55rem; font-size: 12px; font-weight: 700; border: 1px solid #dbeafe; background: #eff6ff; color: #1d4ed8; transition: all 0.15s ease; }
     .dark .quick-date-chip { border-color: #1e3a8a; background: rgba(30, 58, 138, 0.4); color: #93c5fd; }
     .quick-date-chip.active { background: #2563eb; border-color: #2563eb; color: #ffffff; box-shadow: 0 1px 4px rgba(37, 99, 235, 0.3); }
+    #compass-dial { will-change: transform; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+    @supports (-webkit-touch-callout: none) {
+      input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="search"], textarea, select {
+        font-size: 16px !important;
+      }
+      .dt-picker-wrap input[type="date"],
+      .dt-picker-wrap input[type="time"] {
+        font-size: 16px !important;
+        min-height: 1.65rem;
+        appearance: auto;
+        -webkit-appearance: auto;
+      }
+      .dt-picker-wrap input[type="date"] { min-width: 6.4rem; }
+      .dt-picker-wrap input[type="time"] { min-width: 4.8rem; }
+    }
     #toast-container { top: 1rem; right: 1rem; z-index: 70; }
     [dir="rtl"] #toast-container { right: auto; left: 1rem; }
   </style>
@@ -365,7 +381,7 @@
         <div class="flex items-center gap-2">
           <div id="task-input-box" class="task-input-box flex-1 min-w-0 flex items-center rounded-xl px-3 py-2">
             <i class="fas fa-plus text-blue-500 me-2.5 text-sm flex-shrink-0"></i>
-            <input type="text" id="task-input" onkeydown="addTask(event)" oninput="onTaskInputChanged(this.value)" data-i18n-placeholder="addTaskPlaceholder" placeholder="Add a task (Press Enter to save)" class="bg-transparent border-none focus:outline-none w-full text-base placeholder-gray-400 dark:placeholder-gray-500 text-gray-800 dark:text-white pe-2">
+            <input type="text" id="task-input" enterkeyhint="done" onkeydown="addTask(event)" oninput="onTaskInputChanged(this.value)" data-i18n-placeholder="addTaskPlaceholder" placeholder="Add a task (Press Enter to save)" class="bg-transparent border-none focus:outline-none w-full text-base placeholder-gray-400 dark:placeholder-gray-500 text-gray-800 dark:text-white pe-2">
             <button type="button" id="mic-btn" onclick="toggleVoiceInput()" title="Voice input" class="text-gray-400 hover:text-blue-500 dark:hover:text-blue-400 transition p-1 rounded-lg flex-shrink-0">
               <i class="fas fa-microphone text-base" id="mic-icon"></i>
             </button>
@@ -380,17 +396,25 @@
         </div>
         <!-- Task options row -->
         <div class="flex items-center gap-1.5 mt-2.5 flex-wrap">
-          <div onclick="openDateTimePicker('task-due-date')" class="dt-picker-wrap dt-date-pill text-xs rounded-lg px-2 py-1 focus-within:ring-2 focus-within:ring-blue-400 gap-1" data-i18n-aria-label="dueDateLabel">
+          <button type="button" id="task-quick-today" onclick="setTaskQuickDate(0)" class="quick-date-chip flex items-center gap-1">
+            <i class="fas fa-sun text-amber-500 text-[10px]"></i>
+            <span data-i18n="todayBtn">Today</span>
+          </button>
+          <button type="button" id="task-quick-tomorrow" onclick="setTaskQuickDate(1)" class="quick-date-chip flex items-center gap-1">
+            <i class="fas fa-calendar-plus text-[10px]"></i>
+            <span data-i18n="tomorrow">Tomorrow</span>
+          </button>
+          <div onclick="openDateTimePicker('task-due-date', event)" class="dt-picker-wrap dt-date-pill text-xs rounded-lg px-2 py-1 focus-within:ring-2 focus-within:ring-blue-400 gap-1" data-i18n-aria-label="dueDateLabel">
             <i class="fas fa-calendar-day text-[10px] text-blue-600 dark:text-blue-400 pointer-events-none"></i>
             <span class="text-[10px] font-bold text-blue-700 dark:text-blue-300 pointer-events-none" data-i18n="shortDateLbl">Date</span>
-            <input type="date" id="task-due-date" class="bg-transparent border-none focus:outline-none text-xs text-gray-800 dark:text-gray-100 p-0">
+            <input type="date" id="task-due-date" onchange="onManualTaskDateChange()" class="bg-transparent border-none focus:outline-none text-xs text-gray-800 dark:text-gray-100 p-0">
           </div>
-          <div onclick="openDateTimePicker('task-due-time')" class="dt-picker-wrap dt-time-pill text-xs rounded-lg px-2 py-1 focus-within:ring-2 focus-within:ring-amber-400 gap-1" data-i18n-aria-label="dueTimeLabel">
+          <div onclick="openDateTimePicker('task-due-time', event)" class="dt-picker-wrap dt-time-pill text-xs rounded-lg px-2 py-1 focus-within:ring-2 focus-within:ring-amber-400 gap-1" data-i18n-aria-label="dueTimeLabel">
             <i class="fas fa-clock text-[10px] text-amber-600 dark:text-amber-400 pointer-events-none"></i>
             <span class="text-[10px] font-bold text-amber-800 dark:text-amber-300 pointer-events-none" data-i18n="shortTimeLbl">Time</span>
-            <input type="time" id="task-due-time" class="bg-transparent border-none focus:outline-none text-xs text-gray-800 dark:text-gray-100 p-0">
+            <input type="time" id="task-due-time" onchange="onManualTaskTimeChange()" class="bg-transparent border-none focus:outline-none text-xs text-gray-800 dark:text-gray-100 p-0">
           </div>
-          <select id="task-reminder" class="text-xs bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1 text-gray-700 dark:text-gray-200 focus:outline-none focus:border-blue-500 cursor-pointer">
+          <select id="task-reminder" onchange="nlAutoApplied.reminder = false" class="text-xs bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1 text-gray-700 dark:text-gray-200 focus:outline-none focus:border-blue-500 cursor-pointer">
             <option value="" data-i18n="noReminder">No reminder</option>
             <option value="0" data-i18n="reminderAtTime">At time</option>
             <option value="5" data-i18n="rem5">5 min before</option>
@@ -432,7 +456,7 @@
           </div>
           <div class="flex items-center gap-2">
             <label class="text-xs text-gray-500 dark:text-gray-400" data-i18n="endRepeat">End:</label>
-            <div onclick="openDateTimePicker('recurrence-end-date')" class="dt-picker-wrap dt-date-pill text-xs rounded-lg px-2 py-1 gap-1">
+            <div onclick="openDateTimePicker('recurrence-end-date', event)" class="dt-picker-wrap dt-date-pill text-xs rounded-lg px-2 py-1 gap-1">
               <i class="fas fa-calendar-day text-[10px] text-blue-600 dark:text-blue-400 pointer-events-none"></i>
               <input type="date" id="recurrence-end-date" class="bg-transparent border-none focus:outline-none text-xs text-gray-800 dark:text-gray-100 p-0">
             </div>
@@ -527,7 +551,7 @@
         <!-- Fixed "you are here" dot -->
         <div class="w-6 h-6 bg-gray-800 dark:bg-white rounded-full z-30 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 border-4 border-white dark:border-gray-800 shadow-md pointer-events-none"></div>
         <!-- Rotating dial -->
-        <div id="compass-dial" class="absolute inset-2 rounded-full transition-transform duration-150 ease-out" style="transform: rotate(0deg);">
+        <div id="compass-dial" class="absolute inset-2 rounded-full" style="transform: translate3d(0,0,0) rotate(0deg);">
           <div class="absolute top-2 left-1/2 -translate-x-1/2 text-red-500 font-bold text-sm">N</div>
           <div class="absolute bottom-2 left-1/2 -translate-x-1/2 text-gray-400 font-bold text-sm">S</div>
           <div class="absolute top-1/2 right-2 -translate-y-1/2 text-gray-400 font-bold text-sm">E</div>
@@ -619,8 +643,8 @@
             <p id="planner-week-title" class="font-bold text-gray-800 dark:text-white"></p>
             <p id="planner-week-hijri" class="text-xs text-emerald-600 dark:text-emerald-400"></p>
             <div class="flex items-center justify-center gap-1.5 mt-1">
-              <button type="button" onclick="goToPlannerToday(); openPlanModal(getTodayString());" class="quick-date-chip" data-i18n="todayBtn">Today</button>
-              <button type="button" onclick="goToPlannerTomorrow(); openPlanModal(getTomorrowString());" class="quick-date-chip" data-i18n="tomorrow">Tomorrow</button>
+              <button type="button" id="planner-week-today-btn" onclick="goToPlannerToday()" class="quick-date-chip active" data-i18n="todayBtn">Today</button>
+              <button type="button" id="planner-week-tomorrow-btn" onclick="goToPlannerTomorrow()" class="quick-date-chip" data-i18n="tomorrow">Tomorrow</button>
             </div>
           </div>
           <button type="button" onclick="shiftWeek(1)" class="w-9 h-9 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200"><i class="fas fa-chevron-right"></i></button>
@@ -635,8 +659,8 @@
           <div class="text-center">
             <p id="planner-year-title" class="font-bold text-gray-800 dark:text-white"></p>
             <div class="flex items-center justify-center gap-1.5 mt-1">
-              <button type="button" onclick="goToPlannerToday()" class="quick-date-chip" data-i18n="todayBtn">Today</button>
-              <button type="button" onclick="goToPlannerTomorrow()" class="quick-date-chip" data-i18n="tomorrow">Tomorrow</button>
+              <button type="button" id="planner-year-today-btn" onclick="goToPlannerToday()" class="quick-date-chip active" data-i18n="todayBtn">Today</button>
+              <button type="button" id="planner-year-tomorrow-btn" onclick="goToPlannerTomorrow()" class="quick-date-chip" data-i18n="tomorrow">Tomorrow</button>
             </div>
           </div>
           <button type="button" onclick="goToPlannerYear(occYear+1)" class="w-9 h-9 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200"><i class="fas fa-chevron-right"></i></button>
@@ -701,7 +725,7 @@
               <i class="fas fa-calendar-day text-[11px]"></i>
               <span data-i18n="dueDateLabel">Due Date</span>
             </label>
-            <div onclick="openDateTimePicker('plan-date')" class="dt-picker-wrap dt-date-pill w-full text-sm rounded-xl px-2.5 py-2 justify-between gap-1">
+            <div onclick="openDateTimePicker('plan-date', event)" class="dt-picker-wrap dt-date-pill w-full text-sm rounded-xl px-2.5 py-2 justify-between gap-1">
               <input type="date" id="plan-date" onchange="onPlanDateInput()" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-xs sm:text-sm text-gray-800 dark:text-gray-100 p-0">
               <i class="fas fa-calendar-day text-[11px] text-blue-500 dark:text-blue-400 pointer-events-none flex-shrink-0"></i>
             </div>
@@ -711,7 +735,7 @@
               <i class="fas fa-clock text-[11px]"></i>
               <span data-i18n="dueTimeLabel">Due Time</span>
             </label>
-            <div onclick="openDateTimePicker('plan-time')" class="dt-picker-wrap dt-time-pill w-full text-sm rounded-xl px-2.5 py-2 justify-between gap-1">
+            <div onclick="openDateTimePicker('plan-time', event)" class="dt-picker-wrap dt-time-pill w-full text-sm rounded-xl px-2.5 py-2 justify-between gap-1">
               <input type="time" id="plan-time" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-xs sm:text-sm text-gray-800 dark:text-gray-100 p-0">
               <i class="fas fa-clock text-[11px] text-amber-500 dark:text-amber-400 pointer-events-none flex-shrink-0"></i>
             </div>
@@ -728,7 +752,7 @@
         </select>
         <div id="plan-repeat-extra" class="hidden flex gap-2 mb-3">
           <select id="plan-interval" class="w-1/2 text-sm bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl px-3 py-2.5 text-gray-700 dark:text-gray-200 cursor-pointer"></select>
-          <div onclick="openDateTimePicker('plan-until')" class="dt-picker-wrap dt-date-pill w-1/2 text-sm rounded-xl px-2.5 py-2.5 justify-between gap-1" title="Ends on">
+          <div onclick="openDateTimePicker('plan-until', event)" class="dt-picker-wrap dt-date-pill w-1/2 text-sm rounded-xl px-2.5 py-2.5 justify-between gap-1" title="Ends on">
             <input type="date" id="plan-until" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-xs sm:text-sm text-gray-800 dark:text-gray-100 p-0">
             <i class="fas fa-calendar-day text-[10px] text-blue-500 pointer-events-none flex-shrink-0"></i>
           </div>
@@ -757,15 +781,25 @@
     <div id="edit-task-modal" class="hidden fixed inset-0 bg-black/60 z-[90] flex items-center justify-center p-4">
       <div class="bg-white dark:bg-gray-800 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-gray-700">
         <h3 class="text-xl font-bold text-gray-800 dark:text-white mb-4" data-i18n="editTask">Edit Task</h3>
-        <input type="text" id="edit-task-text" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-base focus:outline-none focus:border-blue-500 mb-3">
+        <input type="text" id="edit-task-text" enterkeyhint="done" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-base focus:outline-none focus:border-blue-500 mb-3">
+        <div class="flex items-center gap-2 mb-2">
+          <button type="button" id="edit-quick-today" onclick="setEditQuickDate(0)" class="quick-date-chip flex-1 flex items-center justify-center gap-1.5 py-1.5">
+            <i class="fas fa-sun text-amber-500 text-xs"></i>
+            <span data-i18n="todayBtn">Today</span>
+          </button>
+          <button type="button" id="edit-quick-tomorrow" onclick="setEditQuickDate(1)" class="quick-date-chip flex-1 flex items-center justify-center gap-1.5 py-1.5">
+            <i class="fas fa-calendar-plus text-xs"></i>
+            <span data-i18n="tomorrow">Tomorrow</span>
+          </button>
+        </div>
         <div class="grid grid-cols-2 gap-3 mb-3">
           <div class="min-w-0">
             <label class="flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 mb-1">
               <i class="fas fa-calendar-day text-[11px]"></i>
               <span data-i18n="dueDateLabel">Due Date</span>
             </label>
-            <div onclick="openDateTimePicker('edit-task-date')" class="dt-picker-wrap dt-date-pill w-full px-2.5 py-2 rounded-xl text-sm justify-between gap-1">
-              <input type="date" id="edit-task-date" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-xs sm:text-sm text-gray-800 dark:text-white p-0">
+            <div onclick="openDateTimePicker('edit-task-date', event)" class="dt-picker-wrap dt-date-pill w-full px-2.5 py-2 rounded-xl text-sm justify-between gap-1">
+              <input type="date" id="edit-task-date" onchange="updateEditQuickDateChips()" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-xs sm:text-sm text-gray-800 dark:text-white p-0">
               <i class="fas fa-calendar-day text-[11px] text-blue-500 dark:text-blue-400 pointer-events-none flex-shrink-0"></i>
             </div>
           </div>
@@ -774,7 +808,7 @@
               <i class="fas fa-clock text-[11px]"></i>
               <span data-i18n="dueTimeLabel">Due Time</span>
             </label>
-            <div onclick="openDateTimePicker('edit-task-time')" class="dt-picker-wrap dt-time-pill w-full px-2.5 py-2 rounded-xl text-sm justify-between gap-1">
+            <div onclick="openDateTimePicker('edit-task-time', event)" class="dt-picker-wrap dt-time-pill w-full px-2.5 py-2 rounded-xl text-sm justify-between gap-1">
               <input type="time" id="edit-task-time" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-xs sm:text-sm text-gray-800 dark:text-white p-0">
               <i class="fas fa-clock text-[11px] text-amber-500 dark:text-amber-400 pointer-events-none flex-shrink-0"></i>
             </div>
@@ -1458,7 +1492,10 @@
         toneDing: "Clean Ding", toneArp: "Crystal Arpeggio", toneBell: "Soft Bell", toneMarimba: "Marimba Tap",
         voiceOffline: "🌐 Voice input requires an internet connection. Please type your task while offline.",
         shortDateLbl: "Date", shortTimeLbl: "Time",
-        qiblaTurnLeft: "↶ Turn {deg}° left", qiblaTurnRight: "↷ Turn {deg}° right"
+        qiblaTurnLeft: "↶ Turn {deg}° left", qiblaTurnRight: "↷ Turn {deg}° right",
+        nlApplied: "✓ Applied: {info}",
+        compassTapToEnable: "🧭 Tap compass or Calibrate button to enable iPhone sensor",
+        compassNeedsCalib: "🧭 Live Compass — move phone in ∞ figure-8 to sharpen accuracy"
       },
       ar: {
         myDay: "يومي", prayerReminders: "مواقيت الصلاة", qiblaNavigator: "محدد القبلة",
@@ -1620,7 +1657,10 @@
         toneDing: "رنّة نقية", toneArp: "أربيجيو كريستالي", toneBell: "جرس هادئ", toneMarimba: "نقرة ماريمبا",
         voiceOffline: "🌐 الإدخال الصوتي يتطلب اتصالاً بالإنترنت. يرجى كتابة المهمة يدوياً بدون اتصال.",
         shortDateLbl: "التاريخ", shortTimeLbl: "الوقت",
-        qiblaTurnLeft: "↶ اتجه {deg}° يساراً", qiblaTurnRight: "↷ اتجه {deg}° يميناً"
+        qiblaTurnLeft: "↶ اتجه {deg}° يساراً", qiblaTurnRight: "↷ اتجه {deg}° يميناً",
+        nlApplied: "✓ تم التحديد تلقائياً: {info}",
+        compassTapToEnable: "🧭 المس البوصلة أو زر المعايرة بالأسفل لتفعيل مستشعر الآيفون",
+        compassNeedsCalib: "🧭 البوصلة نشطة — حرّك الهاتف بشكل ∞ لتحسين الدقة"
       }
     };
 
@@ -1861,7 +1901,7 @@
           try { localStorage.setItem(k, String(payload.data[k])); } catch (e) {}
         });
         showToast(i18n[currentLang].restoreDone || '✅ Backup restored. Reloading…', 'success');
-        setTimeout(() => { window.location.href = window.location.pathname + '?v=60&t=' + Date.now(); }, 900);
+        setTimeout(() => { window.location.href = window.location.pathname + '?v=61&t=' + Date.now(); }, 900);
       };
       reader.onerror = () => showToast('❌ ' + (i18n[currentLang].restoreInvalid || 'That file is not an ABDO backup.'), 'error');
       reader.readAsText(file);
@@ -2273,6 +2313,8 @@
       document.getElementById('task-due-date').value = '';
       document.getElementById('task-due-time').value = '';
       document.getElementById('task-reminder').value = '';
+      nlAutoApplied = { date: false, time: false, reminder: false };
+      updateTaskQuickDateChips();
       setPriority(1);
       pendingRecurrence = { type: null, weekdays: [], endDate: null };
       document.getElementById('recurrence-btn').innerHTML = `<i class="fas fa-repeat"></i> <span data-i18n="noRepeat">${i18n[currentLang].noRepeat}</span>`;
@@ -2397,7 +2439,7 @@
 
     function checkForAppUpdate() {
       showToast(i18n[currentLang].checkingUpdateToast || '🔄 Checking for updates & reloading...', 'info');
-      const go = () => { window.location.href = window.location.pathname + '?v=60&t=' + Date.now(); };
+      const go = () => { window.location.href = window.location.pathname + '?v=61&t=' + Date.now(); };
       const wipe = (typeof caches !== 'undefined')
         ? caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k)))).catch(() => {})
         : Promise.resolve();
@@ -2800,38 +2842,64 @@
       let date = null;
       let time = null;
       const today = new Date();
-      const getFmt = (d) => d.toISOString().split("T")[0];
+      const getFmt = (d) => formatDate(d);
       const wbStart = "(?:^|\\s)";
       const wbEnd = "(?:$|\\s)";
-      
-      const time12Regex = new RegExp(`${wbStart}(?:at\\s+|الساعة\\s+)?([1-9]|1[0-2])(?::([0-5][0-9]))?\\s*(am|pm|صباحا|صباحاً|ص|مساء|مساءً|م)${wbEnd}`, "i");
-      const m12 = cleanText.match(time12Regex);
-      if (m12) {
-        let hr = parseInt(m12[1], 10);
-        const min = m12[2] || "00";
-        const mer = m12[3].toLowerCase();
-        const isPM = mer === "pm" || mer.startsWith("مساء") || mer === "م";
-        const isAM = mer === "am" || mer.startsWith("صباح") || mer === "ص";
-        if (isPM && hr < 12) hr += 12;
-        if (isAM && hr === 12) hr = 0;
-        time = `${String(hr).padStart(2,"0")}:${min}`;
-        cleanText = cleanText.replace(m12[0], " ");
+
+      const relMinRe = new RegExp(`${wbStart}(?:in|after|بعد)\\s+(\\d{1,3})\\s*(?:min|mins|minute|minutes|m|دقيقة|دقائق|د)${wbEnd}`, "i");
+      const relHrRe = new RegExp(`${wbStart}(?:in|after|بعد)\\s+(?:(\\d{1,2})\\s*(?:hr|hrs|hour|hours|h|ساعة|ساعات)|ساعة|ساعتين)${wbEnd}`, "i");
+      const mRelMin = cleanText.match(relMinRe);
+      const mRelHr = !mRelMin ? cleanText.match(relHrRe) : null;
+      if (mRelMin) {
+        const fut = new Date(today.getTime() + parseInt(mRelMin[1], 10) * 60000);
+        date = getFmt(fut);
+        time = `${String(fut.getHours()).padStart(2, "0")}:${String(fut.getMinutes()).padStart(2, "0")}`;
+        cleanText = cleanText.replace(mRelMin[0], " ");
+      } else if (mRelHr) {
+        const hrs = mRelHr[1] ? parseInt(mRelHr[1], 10) : (/ساعتين/.test(mRelHr[0]) ? 2 : 1);
+        const fut = new Date(today.getTime() + hrs * 3600000);
+        date = getFmt(fut);
+        time = `${String(fut.getHours()).padStart(2, "0")}:${String(fut.getMinutes()).padStart(2, "0")}`;
+        cleanText = cleanText.replace(mRelHr[0], " ");
       } else {
-        const time24Regex = new RegExp(`${wbStart}(?:at\\s+|الساعة\\s+)?([0-1]?[0-9]|2[0-3]):([0-5][0-9])${wbEnd}`);
-        const m24 = cleanText.match(time24Regex);
-        if (m24) {
-          time = `${String(m24[1]).padStart(2,"0")}:${m24[2]}`;
-          cleanText = cleanText.replace(m24[0], " ");
-        } else if (new RegExp(`${wbStart}(at\\s+noon|noon|ظهرا|ظهراً|الظهر)${wbEnd}`, "i").test(cleanText)) {
-          time = "12:00";
-          cleanText = cleanText.replace(new RegExp(`${wbStart}(at\\s+noon|noon|ظهرا|ظهراً|الظهر)${wbEnd}`, "gi"), " ");
-        } else if (new RegExp(`${wbStart}(at\\s+midnight|midnight)${wbEnd}`, "i").test(cleanText)) {
-          time = "00:00";
-          cleanText = cleanText.replace(new RegExp(`${wbStart}(at\\s+midnight|midnight)${wbEnd}`, "gi"), " ");
-        } else if (new RegExp(`${wbStart}(tonight|الليلة)${wbEnd}`, "i").test(cleanText)) {
-          time = "20:00";
-          if (!date) date = getFmt(today);
-          cleanText = cleanText.replace(new RegExp(`${wbStart}(tonight|الليلة)${wbEnd}`, "gi"), " ");
+        const time12Regex = new RegExp(`${wbStart}(?:at\\s+|الساعة\\s+)?([1-9]|1[0-2])(?::([0-5][0-9]))?\\s*(am|pm|صباحا|صباحاً|ص|مساء|مساءً|م)${wbEnd}`, "i");
+        const m12 = cleanText.match(time12Regex);
+        if (m12) {
+          let hr = parseInt(m12[1], 10);
+          const min = m12[2] || "00";
+          const mer = m12[3].toLowerCase();
+          const isPM = mer === "pm" || mer.startsWith("مساء") || mer === "م";
+          const isAM = mer === "am" || mer.startsWith("صباح") || mer === "ص";
+          if (isPM && hr < 12) hr += 12;
+          if (isAM && hr === 12) hr = 0;
+          time = `${String(hr).padStart(2,"0")}:${min}`;
+          cleanText = cleanText.replace(m12[0], " ");
+        } else {
+          const time24Regex = new RegExp(`${wbStart}(?:at\\s+|الساعة\\s+)?([0-1]?[0-9]|2[0-3]):([0-5][0-9])${wbEnd}`);
+          const m24 = cleanText.match(time24Regex);
+          if (m24) {
+            time = `${String(m24[1]).padStart(2,"0")}:${m24[2]}`;
+            cleanText = cleanText.replace(m24[0], " ");
+          } else {
+            const bareHrRegex = new RegExp(`${wbStart}(?:at|الساعة)\\s+([1-9]|1[0-2])${wbEnd}`, "i");
+            const mBare = cleanText.match(bareHrRegex);
+            if (mBare) {
+              let hr = parseInt(mBare[1], 10);
+              if (hr >= 1 && hr <= 7) hr += 12;
+              time = `${String(hr).padStart(2, "0")}:00`;
+              cleanText = cleanText.replace(mBare[0], " ");
+            } else if (new RegExp(`${wbStart}(at\\s+noon|noon|ظهرا|ظهراً|الظهر)${wbEnd}`, "i").test(cleanText)) {
+              time = "12:00";
+              cleanText = cleanText.replace(new RegExp(`${wbStart}(at\\s+noon|noon|ظهرا|ظهراً|الظهر)${wbEnd}`, "gi"), " ");
+            } else if (new RegExp(`${wbStart}(at\\s+midnight|midnight)${wbEnd}`, "i").test(cleanText)) {
+              time = "00:00";
+              cleanText = cleanText.replace(new RegExp(`${wbStart}(at\\s+midnight|midnight)${wbEnd}`, "gi"), " ");
+            } else if (new RegExp(`${wbStart}(tonight|الليلة)${wbEnd}`, "i").test(cleanText)) {
+              time = "20:00";
+              if (!date) date = getFmt(today);
+              cleanText = cleanText.replace(new RegExp(`${wbStart}(tonight|الليلة)${wbEnd}`, "gi"), " ");
+            }
+          }
         }
       }
 
@@ -2879,20 +2947,106 @@
 
     let editingTaskIndex = -1;
     let editPriority = 1;
+    let nlAutoApplied = { date: false, time: false, reminder: false };
+
+    function updateTaskQuickDateChips() {
+      const dEl = document.getElementById('task-due-date');
+      const val = (dEl && dEl.value) || '';
+      const qToday = document.getElementById('task-quick-today');
+      const qTom = document.getElementById('task-quick-tomorrow');
+      if (qToday) qToday.classList.toggle('active', val === getTodayString());
+      if (qTom) qTom.classList.toggle('active', val === getTomorrowString());
+    }
+    function setTaskQuickDate(offsetDays) {
+      const dEl = document.getElementById('task-due-date');
+      if (!dEl) return;
+      const target = offsetDays === 1 ? getTomorrowString() : getTodayString();
+      dEl.value = (dEl.value === target) ? '' : target;
+      nlAutoApplied.date = false;
+      updateTaskQuickDateChips();
+    }
+    function onManualTaskDateChange() {
+      nlAutoApplied.date = false;
+      updateTaskQuickDateChips();
+    }
+    function onManualTaskTimeChange() {
+      nlAutoApplied.time = false;
+      const dEl = document.getElementById('task-due-date');
+      const tEl = document.getElementById('task-due-time');
+      if (tEl && tEl.value && dEl && !dEl.value) {
+        dEl.value = getTodayString();
+        updateTaskQuickDateChips();
+      }
+    }
+    function updateEditQuickDateChips() {
+      const dEl = document.getElementById('edit-task-date');
+      const val = (dEl && dEl.value) || '';
+      const qToday = document.getElementById('edit-quick-today');
+      const qTom = document.getElementById('edit-quick-tomorrow');
+      if (qToday) qToday.classList.toggle('active', val === getTodayString());
+      if (qTom) qTom.classList.toggle('active', val === getTomorrowString());
+    }
+    function setEditQuickDate(offsetDays) {
+      const dEl = document.getElementById('edit-task-date');
+      if (!dEl) return;
+      dEl.value = offsetDays === 1 ? getTomorrowString() : getTodayString();
+      updateEditQuickDateChips();
+    }
 
     function onTaskInputChanged(val) {
       const badge = document.getElementById('nl-badge');
       const badgeText = document.getElementById('nl-badge-text');
+      const dateEl = document.getElementById('task-due-date');
+      const timeEl = document.getElementById('task-due-time');
+      const remEl = document.getElementById('task-reminder');
       if (!val || !val.trim()) {
+        if (nlAutoApplied.date && dateEl) { dateEl.value = ''; nlAutoApplied.date = false; }
+        if (nlAutoApplied.time && timeEl) { timeEl.value = ''; nlAutoApplied.time = false; }
+        if (nlAutoApplied.reminder && remEl) { remEl.value = ''; nlAutoApplied.reminder = false; }
+        updateTaskQuickDateChips();
         if (badge) badge.classList.add('hidden');
         return;
       }
       const parsed = parseNaturalLanguageDate(val);
+      if (parsed.date) {
+        if (dateEl && (!dateEl.value || nlAutoApplied.date)) {
+          dateEl.value = parsed.date;
+          nlAutoApplied.date = true;
+        }
+      } else if (nlAutoApplied.date && dateEl) {
+        dateEl.value = parsed.time ? getTodayString() : '';
+        if (!parsed.time) nlAutoApplied.date = false;
+      }
+
+      if (parsed.time) {
+        if (timeEl && (!timeEl.value || nlAutoApplied.time)) {
+          timeEl.value = parsed.time;
+          nlAutoApplied.time = true;
+        }
+        if (dateEl && !dateEl.value) {
+          dateEl.value = parsed.date || getTodayString();
+          nlAutoApplied.date = true;
+        }
+        if (remEl && remEl.value === '') {
+          remEl.value = '0';
+          nlAutoApplied.reminder = true;
+        }
+      } else if (nlAutoApplied.time && timeEl) {
+        timeEl.value = '';
+        nlAutoApplied.time = false;
+        if (nlAutoApplied.reminder && remEl) { remEl.value = ''; nlAutoApplied.reminder = false; }
+        if (!parsed.date && nlAutoApplied.date && dateEl) { dateEl.value = ''; nlAutoApplied.date = false; }
+      }
+
+      updateTaskQuickDateChips();
+
       if (parsed.date || parsed.time) {
         let info = '';
-        if (parsed.date) info += parsed.date + ' ';
-        if (parsed.time) info += parsed.time;
-        const fmt = i18n[currentLang].nlDetected || "Detected: {info}";
+        const shownDate = (dateEl && dateEl.value) || parsed.date || '';
+        const shownTime = (timeEl && timeEl.value) || parsed.time || '';
+        if (shownDate) info += shownDate + ' ';
+        if (shownTime) info += shownTime;
+        const fmt = i18n[currentLang].nlApplied || i18n[currentLang].nlDetected || "✓ Applied: {info}";
         badgeText.textContent = fmt.replace('{info}', info.trim());
         if (badge) badge.classList.remove('hidden');
       } else {
@@ -2907,15 +3061,16 @@
       let dueTime = document.getElementById('task-due-time').value || null;
       const reminderVal = document.getElementById('task-reminder').value;
       let taskText = inp.value.trim();
-      let nlDate = null, nlTime = null;
+      let nlDate = nlAutoApplied.date ? dueDate : null;
+      let nlTime = nlAutoApplied.time ? dueTime : null;
 
-      if (!dueDate || !dueTime) {
-        const parsed = parseNaturalLanguageDate(taskText);
-        if (parsed.cleanText && (parsed.date || parsed.time)) {
+      const parsed = parseNaturalLanguageDate(taskText);
+      if (parsed.cleanText && (parsed.date || parsed.time)) {
+        if (nlAutoApplied.date || nlAutoApplied.time || !dueDate || !dueTime) {
           taskText = parsed.cleanText || taskText;
-          if (!dueDate && parsed.date) { dueDate = parsed.date; nlDate = parsed.date; }
-          if (!dueTime && parsed.time) { dueTime = parsed.time; nlTime = parsed.time; }
         }
+        if (!dueDate && parsed.date) { dueDate = parsed.date; nlDate = parsed.date; }
+        if (!dueTime && parsed.time) { dueTime = parsed.time; nlTime = parsed.time; }
       }
       if (dueTime && !dueDate) { dueDate = getTodayString(); nlDate = nlDate || dueDate; }
 
@@ -2951,16 +3106,18 @@
 
     function addTask(e) {
       if (e.key === 'Enter') {
+        e.preventDefault();
         saveCurrentTask();
       }
     }
 
     document.addEventListener('click', function(e) {
+      if (isIOSDevice || ('ontouchstart' in window && navigator.maxTouchPoints > 0)) return;
       const container = document.getElementById('add-task-container');
       const inp = document.getElementById('task-input');
-      if (container && inp && inp.value.trim() && !container.contains(e.target)) {
-        saveCurrentTask();
-      }
+      if (!container || !inp || !inp.value.trim() || container.contains(e.target)) return;
+      if (e.target && e.target.closest && e.target.closest('#sidebar, #bottom-nav, #smart-list-tabs, [id$="-modal"]')) return;
+      saveCurrentTask();
     });
 
     function openEditModal(idx) {
@@ -2970,6 +3127,7 @@
       document.getElementById('edit-task-text').value = t.text || '';
       document.getElementById('edit-task-date').value = t.due_date || '';
       document.getElementById('edit-task-time').value = t.due_time || '';
+      updateEditQuickDateChips();
       setEditPriority(t.priority !== undefined ? t.priority : 1);
       const mod = document.getElementById('edit-task-modal');
       if (mod) {
@@ -3553,25 +3711,35 @@
     let audioUnlocked = false;
 
     function unlockMobileAudio() {
-      getUnlockedAudioCtx();
-      if (audioUnlocked) return;
+      const ctx = getUnlockedAudioCtx();
+      if (audioUnlocked && ctx && ctx.state === 'running') {
+        document.removeEventListener('touchend', unlockMobileAudio);
+        document.removeEventListener('click', unlockMobileAudio);
+        return;
+      }
       try {
         const azPlayer = document.getElementById('azan-player');
-        if (azPlayer) {
-          azPlayer.volume = 0;
+        if (azPlayer && !audioUnlocked) {
+          azPlayer.muted = true;
           azPlayer.play().then(() => {
             azPlayer.pause();
+            azPlayer.muted = false;
             azPlayer.volume = 1;
             audioUnlocked = true;
-          }).catch(() => {});
+            if (!ctx || ctx.state === 'running') {
+              document.removeEventListener('touchend', unlockMobileAudio);
+              document.removeEventListener('click', unlockMobileAudio);
+            }
+          }).catch(() => { azPlayer.muted = false; });
         }
         const sPlayer = document.getElementById('sound-reader-player');
-        if (sPlayer) {
-          sPlayer.volume = 0;
+        if (sPlayer && !audioUnlocked) {
+          sPlayer.muted = true;
           sPlayer.play().then(() => {
             sPlayer.pause();
+            sPlayer.muted = false;
             sPlayer.volume = 1;
-          }).catch(() => {});
+          }).catch(() => { sPlayer.muted = false; });
         }
       } catch(e) {}
     }
@@ -3632,8 +3800,8 @@
       }
     }
 
-    document.addEventListener('touchstart', unlockMobileAudio, { once: true });
-    document.addEventListener('click', unlockMobileAudio, { once: true });
+    document.addEventListener('touchend', unlockMobileAudio, { passive: true });
+    document.addEventListener('click', unlockMobileAudio);
 
     function prayerTimeHHMM(raw) {
       if (!raw) return '';
@@ -5736,10 +5904,16 @@
     function updatePlannerQuickChips() {
       const todayIso = getTodayString();
       const tomIso = getTomorrowString();
-      const tBtn = document.getElementById('planner-today-btn');
-      const mBtn = document.getElementById('planner-tomorrow-btn');
-      if (tBtn) tBtn.classList.toggle('active', occSelectedIso === todayIso);
-      if (mBtn) mBtn.classList.toggle('active', occSelectedIso === tomIso);
+      const isToday = occSelectedIso === todayIso;
+      const isTom = occSelectedIso === tomIso;
+      ['planner-today-btn', 'planner-week-today-btn', 'planner-year-today-btn'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('active', isToday);
+      });
+      ['planner-tomorrow-btn', 'planner-week-tomorrow-btn', 'planner-year-tomorrow-btn'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('active', isTom);
+      });
     }
     function goToPlannerToday() {
       const d = new Date();
@@ -6041,9 +6215,14 @@
       list.parentNode.insertBefore(bar, list);
     }
 
-    function openDateTimePicker(idOrEl) {
+    function openDateTimePicker(idOrEl, ev) {
       const el = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl;
       if (!el) return;
+      if (ev && ev.target === el) return;
+      if (isIOSDevice) {
+        try { el.focus(); el.click(); } catch (e) {}
+        return;
+      }
       try { el.focus(); } catch (e) {}
       if (typeof el.showPicker === 'function') {
         try { el.showPicker(); } catch (e) {}
@@ -6057,6 +6236,9 @@
     let qiblaWasAligned = false;
     let compassAbsSensor = null;
     let compassQuatActive = false;
+    let compassRafId = null;
+    let compassIosNeedsCalib = false;
+    let compassDragMoved = false;
 
     const WMM_GH = [
       [1,0,-29351.8,0],[1,1,-1410.8,4545.4],
@@ -6108,8 +6290,17 @@
       if (!el) return;
       const t = i18n[currentLang] || i18n.en;
       if (compassSensorMode === 'absolute') {
-        el.textContent = t.compassSensorActive;
-        el.className = 'mt-3 text-xs font-semibold text-emerald-600 dark:text-emerald-400 text-center';
+        if (compassIosNeedsCalib) {
+          el.textContent = t.compassNeedsCalib;
+          el.className = 'mt-3 text-xs font-medium text-amber-600 dark:text-amber-400 text-center';
+        } else {
+          el.textContent = t.compassSensorActive;
+          el.className = 'mt-3 text-xs font-semibold text-emerald-600 dark:text-emerald-400 text-center';
+        }
+      } else if (compassSensorMode === 'ios-prompt') {
+        el.textContent = t.compassTapToEnable;
+        el.className = 'mt-3 text-xs font-semibold text-blue-600 dark:text-blue-400 text-center cursor-pointer underline';
+        el.onclick = requestDeviceOrientation;
       } else if (compassSensorMode === 'relative') {
         el.textContent = t.compassSensorRelative;
         el.className = 'mt-3 text-xs font-medium text-amber-600 dark:text-amber-400 text-center';
@@ -6151,6 +6342,9 @@
 
     function initCompass() {
       const dial = document.getElementById('compass-dial');
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function' && !compassSensorAbsolute && compassSensorMode === 'manual') {
+        compassSensorMode = 'ios-prompt';
+      }
       renderCompassSensorStatus();
       if (!dial || compassInitDone) return;
       compassInitDone = true;
@@ -6165,11 +6359,12 @@
         window.addEventListener('deviceorientationabsolute', handleAbsoluteOrientation, true);
         window.addEventListener('deviceorientation', handleOrientation, true);
       }
-      updateCompass();
+      updateCompass(true);
     }
 
     function dragStart(e) {
       e.preventDefault();
+      compassDragMoved = false;
       dragStartX = e.touches ? e.touches[0].clientX : e.clientX;
       dragStartAngle = compassHeading;
       document.addEventListener('mousemove', dragMove);
@@ -6181,15 +6376,20 @@
       if (dragStartX === null) return;
       e.preventDefault();
       const x = e.touches ? e.touches[0].clientX : e.clientX;
+      if (Math.abs(x - dragStartX) > 4) compassDragMoved = true;
       compassHeading = ((dragStartAngle - (x - dragStartX) * 0.8) % 360 + 360) % 360;
       updateCompass(true);
     }
     function dragEnd() {
+      const wasTap = !compassDragMoved;
       dragStartX = null;
       document.removeEventListener('mousemove', dragMove);
       document.removeEventListener('touchmove', dragMove);
       document.removeEventListener('mouseup', dragEnd);
       document.removeEventListener('touchend', dragEnd);
+      if (wasTap && compassSensorMode === 'ios-prompt') {
+        requestDeviceOrientation();
+      }
     }
 
     function requestDeviceOrientation() {
@@ -6307,12 +6507,12 @@
     function handleOrientation(e) {
       if (!e || compassQuatActive) return;
       if (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading) && e.webkitCompassHeading >= 0) {
-        if (typeof e.webkitCompassAccuracy === 'number' && e.webkitCompassAccuracy < 0) return;
+        const poorAcc = (typeof e.webkitCompassAccuracy === 'number' && (e.webkitCompassAccuracy < 0 || e.webkitCompassAccuracy > 35));
+        const modeChanged = (compassSensorMode !== 'absolute' || compassIosNeedsCalib !== poorAcc);
         compassSensorAbsolute = true;
-        if (compassSensorMode !== 'absolute') {
-          compassSensorMode = 'absolute';
-          renderCompassSensorStatus();
-        }
+        compassSensorMode = 'absolute';
+        compassIosNeedsCalib = poorAcc;
+        if (modeChanged) renderCompassSensorStatus();
         const decl = (userLat !== null) ? getMagneticDeclination(userLat, userLng) : 0;
         compassHeading = ((e.webkitCompassHeading + decl + getScreenOrientationAngle()) % 360 + 360) % 360;
         updateCompass(false);
@@ -6335,19 +6535,27 @@
       }
     }
 
-    function updateCompass(instant) {
+    function renderCompassFrame() {
+      compassRafId = null;
       const dial = document.getElementById('compass-dial');
       if (!dial) return;
       const targetDeg = -compassHeading;
-      if (compassDialCssDeg === null || isNaN(compassDialCssDeg) || instant) {
+      if (compassDialCssDeg === null || isNaN(compassDialCssDeg)) {
         compassDialCssDeg = targetDeg;
       } else {
         const diff = (((targetDeg - compassDialCssDeg) % 360) + 540) % 360 - 180;
         const absDiff = Math.abs(diff);
-        const smooth = absDiff < 1.8 ? 0.12 : (absDiff > 25 ? 0.38 : 0.24);
-        compassDialCssDeg += diff * smooth;
+        if (absDiff > 0.08) {
+          const smooth = absDiff < 1.5 ? 0.14 : (absDiff > 25 ? 0.36 : 0.24);
+          compassDialCssDeg += diff * smooth;
+          if (Math.abs(diff) > 0.15 && typeof requestAnimationFrame === 'function') {
+            compassRafId = requestAnimationFrame(renderCompassFrame);
+          }
+        } else {
+          compassDialCssDeg = targetDeg;
+        }
       }
-      dial.style.transform = `rotate(${compassDialCssDeg.toFixed(2)}deg)`;
+      dial.style.transform = `translate3d(0,0,0) rotate(${compassDialCssDeg.toFixed(2)}deg)`;
 
       const shownHeading = ((Math.round(-compassDialCssDeg) % 360) + 360) % 360;
       const hEl = document.getElementById('compass-heading-text');
@@ -6381,6 +6589,25 @@
           vibrate(40);
         }
         qiblaWasAligned = aligned;
+      }
+    }
+
+    function updateCompass(instant) {
+      if (instant) {
+        if (compassRafId && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(compassRafId);
+          compassRafId = null;
+        }
+        compassDialCssDeg = -compassHeading;
+        renderCompassFrame();
+        return;
+      }
+      if (!compassRafId) {
+        if (typeof requestAnimationFrame === 'function') {
+          compassRafId = requestAnimationFrame(renderCompassFrame);
+        } else {
+          renderCompassFrame();
+        }
       }
     }
 

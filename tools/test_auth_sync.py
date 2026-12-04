@@ -450,6 +450,90 @@ console.log('RELIABILITY_OK');
     )
 
 
+def check_nlp_direct_and_ios():
+    with open(HTML, encoding='utf-8') as f:
+        src = f.read()
+    h_start = src.find('function getTodayString(')
+    h_end = src.find('function formatShortDate(')
+    nlp_start = src.find('function normalizeDigits(')
+    nlp_end = src.find('function saveCurrentTask(')
+    decl_start = src.find('const WMM_GH =')
+    decl_end = src.find('function renderCompassSensorStatus(')
+    ori_start = src.find('function getScreenOrientationAngle(')
+    ori_end = src.find('function renderCompassFrame(')
+    if min(h_start, h_end, nlp_start, nlp_end, decl_start, decl_end, ori_start, ori_end) < 0:
+        fail('could not extract NLP / iOS orientation blocks from index.html')
+        return
+
+    body = r"""
+function assert(c, m) { if (!c) throw new Error(m); }
+const store = {};
+global.localStorage = {
+  getItem: k => (k in store ? store[k] : null),
+  setItem: (k, v) => { store[k] = String(v); },
+  removeItem: k => { delete store[k]; }
+};
+function makeClassList() {
+  const s = new Set(['hidden']);
+  return {
+    add: (...xs) => xs.forEach(x => s.add(x)),
+    remove: (...xs) => xs.forEach(x => s.delete(x)),
+    toggle: (x, f) => { if (f === undefined ? !s.has(x) : f) { s.add(x); return true; } s.delete(x); return false; },
+    contains: x => s.has(x)
+  };
+}
+const els = {};
+global.document = {
+  getElementById: id => els[id] || (els[id] = { value: '', textContent: '', className: '', classList: makeClassList() })
+};
+global.screen = { orientation: { angle: 0 } };
+let currentLang = 'en';
+const i18n = {
+  en: { nlApplied: '✓ Applied: {info}', nlDetected: 'Detected: {info}' },
+  ar: { nlApplied: '✓ تم التحديد تلقائياً: {info}', nlDetected: 'تم اكتشاف: {info}' }
+};
+let compassQuatActive = false, compassSensorAbsolute = false, compassSensorMode = 'ios-prompt', compassIosNeedsCalib = false;
+let compassHeading = 0, userLat = 30.04, userLng = 31.24;
+function renderCompassSensorStatus() {}
+function updateCompass() {}
+""" + src[h_start:h_end] + "\n" + src[nlp_start:nlp_end] + "\n" + src[decl_start:decl_end] + "\n" + src[ori_start:ori_end] + r"""
+onTaskInputChanged('Call doctor tomorrow 5pm');
+assert(els['task-due-date'].value === getTomorrowString(), 'NLP should directly apply tomorrow into #task-due-date');
+assert(els['task-due-time'].value === '17:00', 'NLP should directly apply 17:00 into #task-due-time');
+assert(els['task-reminder'].value === '0', 'NLP should directly arm At-time reminder');
+assert(els['task-quick-tomorrow'].classList.contains('active'), 'Tomorrow quick chip should activate on NLP');
+
+onTaskInputChanged('Call doctor');
+assert(els['task-due-date'].value === '' && els['task-due-time'].value === '' && els['task-reminder'].value === '', 'Erasing NLP tokens should revert auto-applied fields');
+
+currentLang = 'ar';
+onTaskInputChanged('صلاة الضحى اليوم 9 ص');
+assert(els['task-due-date'].value === getTodayString() && els['task-due-time'].value === '09:00', 'Arabic NLP should directly apply today + 09:00');
+assert(els['task-quick-today'].classList.contains('active'), 'Today quick chip should activate on Arabic NLP');
+
+onTaskInputChanged('');
+setTaskQuickDate(1);
+assert(els['task-due-date'].value === getTomorrowString() && els['task-quick-tomorrow'].classList.contains('active'), 'setTaskQuickDate(1) should select tomorrow');
+onTaskInputChanged('Read Surah Mulk');
+assert(els['task-due-date'].value === getTomorrowString(), 'Typing plain text must not erase manual quick-date selection');
+
+setEditQuickDate(0);
+assert(els['edit-task-date'].value === getTodayString() && els['edit-quick-today'].classList.contains('active'), 'setEditQuickDate(0) should select today in Edit Modal');
+
+handleOrientation({ webkitCompassHeading: 135, webkitCompassAccuracy: -1 });
+assert(compassSensorMode === 'absolute' && compassIosNeedsCalib === true, 'iOS uncalibrated webkitCompassHeading must activate compass with calibration hint instead of freezing');
+assert(compassHeading > 138 && compassHeading < 143, 'iOS webkitCompassHeading must apply Cairo magnetic declination: ' + compassHeading);
+console.log('NLP_IOS_OK');
+"""
+    run_node_snippet(
+        'abdo-nlp-ios-test-',
+        body,
+        'NLP_IOS_OK',
+        'task Today/Tomorrow chips, live direct NLP date/time auto-apply & iOS compass handling pass',
+        'NLP/iOS unit test failed'
+    )
+
+
 def main():
     check_php_backend()
     check_js_sync_engine()
@@ -457,6 +541,7 @@ def main():
     check_country_azan_holidays()
     check_tone_library()
     check_offline_voice_sidebar_azan_push()
+    check_nlp_direct_and_ios()
     print('ABDO auth & sync tests')
     print('----------------------')
     for n in NOTE:
