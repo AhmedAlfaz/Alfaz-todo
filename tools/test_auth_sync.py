@@ -493,9 +493,10 @@ const i18n = {
   ar: { nlApplied: '✓ تم التحديد تلقائياً: {info}', nlDetected: 'تم اكتشاف: {info}' }
 };
 let compassQuatActive = false, compassSensorAbsolute = false, compassSensorMode = 'ios-prompt', compassIosNeedsCalib = false;
-let compassHeading = 0, userLat = 30.04, userLng = 31.24;
+let compassHeading = 0, userLat = 30.04, userLng = 31.24, activeTaskCategory = '';
 function renderCompassSensorStatus() {}
 function updateCompass() {}
+function expandTaskComposer() { els['task-options-drawer'] && els['task-options-drawer'].classList.remove('hidden'); }
 """ + src[h_start:h_end] + "\n" + src[nlp_start:nlp_end] + "\n" + src[decl_start:decl_end] + "\n" + src[ori_start:ori_end] + r"""
 onTaskInputChanged('Call doctor tomorrow 5pm');
 assert(els['task-due-date'].value === getTomorrowString(), 'NLP should directly apply tomorrow into #task-due-date');
@@ -534,6 +535,134 @@ console.log('NLP_IOS_OK');
     )
 
 
+def check_composer_search_categories_subtasks():
+    with open(HTML, encoding='utf-8') as f:
+        src = f.read()
+    meta_start = src.find('let activeTaskCategory =')
+    meta_end = src.find('// ===== LOCAL DATA HELPERS =====')
+    fn_start = src.find('function taskMatchesFilters(')
+    fn_end = src.find('function renderTodayView(')
+    rec_start = src.find('function toggleTask(i)')
+    rec_end = src.find('function deleteTask(i)')
+    if min(meta_start, meta_end, fn_start, fn_end, rec_start, rec_end) < 0:
+        fail('could not extract composer/search/categories/subtasks blocks from index.html')
+        return
+
+    body = r"""
+function assert(c, m) { if (!c) throw new Error(m); }
+function makeClassList(init) {
+  const s = new Set(init || []);
+  return {
+    add: (...xs) => xs.forEach(x => s.add(x)),
+    remove: (...xs) => xs.forEach(x => s.delete(x)),
+    toggle: (x, f) => { if (f === undefined ? !s.has(x) : f) { s.add(x); return true; } s.delete(x); return false; },
+    contains: x => s.has(x)
+  };
+}
+const els = {
+  'task-options-drawer': { value: '', innerHTML: '', textContent: '', classList: makeClassList(['hidden']) },
+  'task-extra-drawer': { value: '', innerHTML: '', textContent: '', classList: makeClassList(['hidden']) },
+  'recurrence-picker': { value: '', innerHTML: '', textContent: '', classList: makeClassList(['hidden']) },
+  'nl-badge': { value: '', innerHTML: '', textContent: '', classList: makeClassList(['hidden']) },
+  'add-task-container': { value: '', innerHTML: '', textContent: '', classList: makeClassList(['p-2.5']) },
+  'task-search-bar': { value: '', innerHTML: '', textContent: '', classList: makeClassList(['hidden']) },
+  'task-search-btn': { value: '', innerHTML: '', textContent: '', classList: makeClassList([]) },
+  'task-search-input': { value: '', focus: () => {}, classList: makeClassList([]) },
+  'task-category': { value: '', classList: makeClassList([]) },
+  'task-input': { value: '', classList: makeClassList([]) },
+  'new-step-input': { value: '', focus: () => {}, classList: makeClassList([]) },
+  'pending-subtasks-list': { innerHTML: '', classList: makeClassList([]) },
+  'task-steps-count': { textContent: '0', classList: makeClassList(['hidden']) }
+};
+const catBtns = ['', 'deen', 'work', 'personal', 'shopping', 'health'].map(c => ({
+  getAttribute: () => c,
+  classList: makeClassList(c === '' ? ['active'] : [])
+}));
+global.document = {
+  getElementById: id => els[id] || (els[id] = { value: '', innerHTML: '', textContent: '', focus: () => {}, classList: makeClassList([]) }),
+  querySelectorAll: sel => sel.includes('#task-cat-tabs') ? catBtns : []
+};
+let currentLang = 'en';
+const i18n = {
+  en: { catDeen: 'Deen', catWork: 'Work', catPersonal: 'Personal', catShopping: 'Shopping', catHealth: 'Health', noSearchResults: 'No matching tasks found.', addStepPlaceholder: 'Add a step...', addStepBtn: 'Add', readAndCompleteBtn: 'Read & Complete' },
+  ar: { catDeen: 'عبادة', catWork: 'عمل', catPersonal: 'شخصي', catShopping: 'تسوق', catHealth: 'صحة', noSearchResults: 'لا توجد مهام مطابقة للبحث.', addStepPlaceholder: 'أضف خطوة...', addStepBtn: 'إضافة', readAndCompleteBtn: 'قراءة وإتمام' }
+};
+let idSeq = 1;
+function newLocalId(p) { return p + '_' + (idSeq++); }
+function escapeHtml(s) { return String(s || '').replace(/[&<>"']/g, ''); }
+function getTodayString() { return '2026-12-05'; }
+function formatDate(d) { return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+function formatShortDate(iso) { return iso; }
+let persistedCount = 0, renderedCount = 0;
+function persistTasks() { persistedCount++; }
+function renderActiveSmartList() { renderedCount++; }
+let tasks = [];
+""" + src[meta_start:meta_end] + "\n" + src[fn_start:fn_end] + "\n" + src[rec_start:rec_end] + r"""
+assert(els['task-options-drawer'].classList.contains('hidden'), 'Composer drawer must start hidden');
+setTaskCategoryFilter('deen');
+assert(activeTaskCategory === 'deen', 'Category filter should set activeTaskCategory=deen');
+expandTaskComposer();
+assert(!els['task-options-drawer'].classList.contains('hidden'), 'expandTaskComposer must reveal #task-options-drawer');
+assert(els['add-task-container'].classList.contains('p-3.5'), 'Expanded composer should switch padding to p-3.5');
+assert(els['task-category'].value === 'deen', 'Expanding composer while filtered should preselect active category');
+collapseTaskComposer();
+assert(els['task-options-drawer'].classList.contains('hidden') && els['add-task-container'].classList.contains('p-2.5'), 'collapseTaskComposer must hide drawer and restore compact p-2.5');
+
+els['new-step-input'].value = 'Make wudu'; addPendingStep();
+els['new-step-input'].value = 'Read Surah Kahf'; addPendingStep();
+els['new-step-input'].value = 'Send Salawat'; addPendingStep();
+assert(pendingSubtasks.length === 3 && els['task-steps-count'].textContent === '3' && !els['task-steps-count'].classList.contains('hidden'), 'Pending steps should update badge to 3');
+togglePendingStep(0);
+assert(pendingSubtasks[0].done === true, 'togglePendingStep(0) should mark step 0 done');
+removePendingStep(2);
+assert(pendingSubtasks.length === 2, 'removePendingStep(2) should leave 2 steps');
+
+tasks = [
+  { id: 't_1', text: 'Friday Prep', done: false, due_date: '2026-12-05', priority: 2, category: 'deen', note: 'Before Jumuah khutbah', recurrence_type: 'daily', recurrence_interval: 1, subtasks: [
+    { id: 'st_1', text: 'Ghusl', done: true },
+    { id: 'st_2', text: 'Surah Kahf', done: false },
+    { id: 'st_3', text: 'Early arrival', done: false }
+  ]},
+  { id: 't_2', text: 'Buy groceries', done: false, due_date: '2026-12-05', priority: 1, category: 'shopping', note: 'Milk and dates', subtasks: [
+    { id: 'st_4', text: 'Organic milk', done: false }
+  ]}
+];
+
+assert(taskMatchesFilters(tasks[0]) === true && taskMatchesFilters(tasks[1]) === false, 'Deen category filter should match only deen task');
+setTaskCategoryFilter('deen');
+assert(activeTaskCategory === '', 'Tapping active category chip again should reset filter to All');
+onTaskSearchInput('organic');
+assert(taskMatchesFilters(tasks[1]) === true && taskMatchesFilters(tasks[0]) === false, 'Search should match inside subtask text');
+onTaskSearchInput('khutbah');
+assert(taskMatchesFilters(tasks[0]) === true && taskMatchesFilters(tasks[1]) === false, 'Search should match inside task note');
+onTaskSearchInput('عبادة');
+assert(taskMatchesFilters(tasks[0]) === true, 'Search should match Arabic category name even in EN mode');
+clearTaskSearch(true);
+assert(taskSearchQuery === '', 'clearTaskSearch should reset query');
+
+const rowClosed = renderTaskRow(tasks[0]);
+assert(rowClosed.includes('1/3') && rowClosed.includes('Before Jumuah khutbah'), 'Task row must render 1/3 steps badge and note preview');
+toggleTaskStepsExpand(null, 't_1');
+const rowOpen = renderTaskRow(tasks[0]);
+assert(rowOpen.includes('Surah Kahf') && rowOpen.includes('toggleInlineSubtask'), 'Expanded task row must render inline checkable steps');
+toggleInlineSubtask(null, 0, 1);
+assert(tasks[0].subtasks[1].done === true && renderTaskRow(tasks[0]).includes('2/3'), 'toggleInlineSubtask must check step and update badge to 2/3');
+
+toggleTask(0);
+assert(tasks.length === 3 && tasks[0].due_date === '2026-12-06', 'Completing recurring task should spawn tomorrow occurrence at index 0');
+assert(tasks[0].category === 'deen' && tasks[0].note === 'Before Jumuah khutbah', 'Next recurring task must preserve category and note');
+assert(tasks[0].subtasks.length === 3 && tasks[0].subtasks.every(s => s.done === false), 'Next recurring task must reset all subtasks to unchecked');
+console.log('COMPOSER_SUBTASKS_OK');
+"""
+    run_node_snippet(
+        'abdo-composer-subtasks-test-',
+        body,
+        'COMPOSER_SUBTASKS_OK',
+        'collapsible composer, search, categories, inline subtasks & recurring step reset pass',
+        'composer/search/categories/subtasks unit test failed'
+    )
+
+
 def main():
     check_php_backend()
     check_js_sync_engine()
@@ -542,6 +671,7 @@ def main():
     check_tone_library()
     check_offline_voice_sidebar_azan_push()
     check_nlp_direct_and_ios()
+    check_composer_search_categories_subtasks()
     print('ABDO auth & sync tests')
     print('----------------------')
     for n in NOTE:

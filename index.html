@@ -185,6 +185,9 @@
     .quick-date-chip { padding: 0.3rem 0.7rem; border-radius: 0.55rem; font-size: 12px; font-weight: 700; border: 1px solid #dbeafe; background: #eff6ff; color: #1d4ed8; transition: all 0.15s ease; }
     .dark .quick-date-chip { border-color: #1e3a8a; background: rgba(30, 58, 138, 0.4); color: #93c5fd; }
     .quick-date-chip.active { background: #2563eb; border-color: #2563eb; color: #ffffff; box-shadow: 0 1px 4px rgba(37, 99, 235, 0.3); }
+    .task-cat-chip { padding: 0.25rem 0.65rem; border-radius: 9999px; font-size: 11px; font-weight: 600; border: 1px solid #e5e7eb; background: #ffffff; color: #4b5563; white-space: nowrap; transition: all 0.15s ease; }
+    .dark .task-cat-chip { background: #1f2937; border-color: #374151; color: #d1d5db; }
+    .task-cat-chip.active { background: #2563eb; border-color: #2563eb; color: #ffffff; }
     #compass-dial { will-change: transform; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
     @supports (-webkit-touch-callout: none) {
       input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="search"], textarea, select {
@@ -338,6 +341,9 @@
       <div class="flex items-center justify-between mb-1">
         <h2 class="text-3xl font-bold text-gray-800 dark:text-white" id="tasks-heading" data-i18n="myDay">My Day</h2>
         <div class="flex items-center gap-2">
+          <button type="button" id="task-search-btn" onclick="toggleTaskSearch()" class="w-8 h-8 rounded-full flex items-center justify-center bg-white dark:bg-gray-800 hover:bg-blue-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700 shadow-sm transition" data-i18n-aria-label="searchTasksPlaceholder">
+            <i class="fas fa-search text-xs"></i>
+          </button>
           <button type="button" id="top-auth-pill" onclick="onTopAuthPillClick()" class="px-3 py-1.5 rounded-full text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition flex items-center gap-1.5">
             <i class="fas fa-user-check text-[11px]" id="top-auth-pill-icon"></i>
             <span id="top-auth-pill-label" data-i18n="signInBtn">Sign In</span>
@@ -345,10 +351,21 @@
           <span class="text-4xl" id="tasks-emoji">☀️</span>
         </div>
       </div>
-      <p class="text-gray-500 dark:text-gray-400 text-sm mb-4" id="date-display">Date</p>
+      <p class="text-gray-500 dark:text-gray-400 text-sm mb-3" id="date-display">Date</p>
+
+      <!-- Collapsible Task Search Bar (0px height until toggled) -->
+      <div id="task-search-bar" class="hidden mb-3">
+        <div class="flex items-center bg-white dark:bg-gray-800 border-2 border-blue-300 dark:border-blue-700 rounded-xl px-3 py-2 shadow-sm">
+          <i class="fas fa-search text-blue-500 text-xs me-2.5"></i>
+          <input type="text" id="task-search-input" oninput="onTaskSearchInput(this.value)" data-i18n-placeholder="searchTasksPlaceholder" placeholder="Search tasks, steps, or notes..." class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-sm text-gray-800 dark:text-white">
+          <button type="button" onclick="clearTaskSearch(true)" class="text-gray-400 hover:text-red-500 transition px-1.5" data-i18n-aria-label="close">
+            <i class="fas fa-times text-sm"></i>
+          </button>
+        </div>
+      </div>
 
       <!-- Smart List Tabs -->
-      <div class="flex space-x-2 mb-4 overflow-x-auto pb-2 scrollbar-hide -mx-1 px-1" id="smart-list-tabs">
+      <div class="flex space-x-2 mb-2 overflow-x-auto pb-1.5 scrollbar-hide -mx-1 px-1" id="smart-list-tabs">
         <button onclick="switchSmartList('today')" data-smart="today"
           class="smart-tab active whitespace-nowrap px-4 py-2 rounded-full text-sm font-medium bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 transition flex items-center gap-1.5">
           <i class="fas fa-sun text-amber-400"></i>
@@ -376,89 +393,129 @@
         </button>
       </div>
 
-      <!-- Add Task -->
-      <div id="add-task-container" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 mb-4 p-4 hover:shadow-md transition">
+      <!-- Compact Category Filter Chips -->
+      <div id="task-cat-tabs" class="flex items-center gap-1.5 mb-3 overflow-x-auto pb-1 scrollbar-hide -mx-1 px-1">
+        <button type="button" data-cat="" onclick="setTaskCategoryFilter('')" class="task-cat-chip active" data-i18n="catAll">All</button>
+        <button type="button" data-cat="deen" onclick="setTaskCategoryFilter('deen')" class="task-cat-chip">🕌 <span data-i18n="catDeen">Deen</span></button>
+        <button type="button" data-cat="work" onclick="setTaskCategoryFilter('work')" class="task-cat-chip">💼 <span data-i18n="catWork">Work</span></button>
+        <button type="button" data-cat="personal" onclick="setTaskCategoryFilter('personal')" class="task-cat-chip">🏠 <span data-i18n="catPersonal">Personal</span></button>
+        <button type="button" data-cat="shopping" onclick="setTaskCategoryFilter('shopping')" class="task-cat-chip">🛒 <span data-i18n="catShopping">Shopping</span></button>
+        <button type="button" data-cat="health" onclick="setTaskCategoryFilter('health')" class="task-cat-chip">❤️ <span data-i18n="catHealth">Health</span></button>
+      </div>
+
+      <!-- Add Task (Compact idle single-line; expands on focus/tap/type/mic, collapses on save) -->
+      <div id="add-task-container" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 mb-3 p-2.5 hover:shadow-md transition">
         <div class="flex items-center gap-2">
-          <div id="task-input-box" class="task-input-box flex-1 min-w-0 flex items-center rounded-xl px-3 py-2">
+          <div id="task-input-box" onclick="expandTaskComposer()" class="task-input-box flex-1 min-w-0 flex items-center rounded-xl px-3 py-1.5">
             <i class="fas fa-plus text-blue-500 me-2.5 text-sm flex-shrink-0"></i>
-            <input type="text" id="task-input" enterkeyhint="done" onkeydown="addTask(event)" oninput="onTaskInputChanged(this.value)" data-i18n-placeholder="addTaskPlaceholder" placeholder="Add a task (Press Enter to save)" class="bg-transparent border-none focus:outline-none w-full text-base placeholder-gray-400 dark:placeholder-gray-500 text-gray-800 dark:text-white pe-2">
-            <button type="button" id="mic-btn" onclick="toggleVoiceInput()" title="Voice input" class="text-gray-400 hover:text-blue-500 dark:hover:text-blue-400 transition p-1 rounded-lg flex-shrink-0">
+            <input type="text" id="task-input" enterkeyhint="done" onfocus="expandTaskComposer()" onkeydown="addTask(event)" oninput="onTaskInputChanged(this.value)" data-i18n-placeholder="addTaskPlaceholder" placeholder="Add a task (Press Enter to save)" class="bg-transparent border-none focus:outline-none w-full text-base placeholder-gray-400 dark:placeholder-gray-500 text-gray-800 dark:text-white pe-2">
+            <button type="button" id="mic-btn" onclick="expandTaskComposer(); toggleVoiceInput()" title="Voice input" class="text-gray-400 hover:text-blue-500 dark:hover:text-blue-400 transition p-1 rounded-lg flex-shrink-0">
               <i class="fas fa-microphone text-base" id="mic-icon"></i>
             </button>
           </div>
-          <button type="button" onclick="saveCurrentTask()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2.5 rounded-xl text-sm transition flex-shrink-0 flex items-center shadow-sm">
+          <button type="button" onclick="saveCurrentTask()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded-xl text-sm transition flex-shrink-0 flex items-center shadow-sm">
             <span data-i18n="addBtn">Add</span>
           </button>
         </div>
-        <!-- Live NLP Time Detector Badge (hidden by default) -->
-        <div id="nl-badge" class="hidden mt-2 text-xs bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-300 px-2.5 py-1 rounded-lg flex items-center gap-1.5 font-medium">
-          <i class="fas fa-clock"></i> <span id="nl-badge-text"></span>
-        </div>
-        <!-- Task options row -->
-        <div class="flex items-center gap-1.5 mt-2.5 flex-wrap">
-          <button type="button" id="task-quick-today" onclick="setTaskQuickDate(0)" class="quick-date-chip flex items-center gap-1">
-            <i class="fas fa-sun text-amber-500 text-[10px]"></i>
-            <span data-i18n="todayBtn">Today</span>
-          </button>
-          <button type="button" id="task-quick-tomorrow" onclick="setTaskQuickDate(1)" class="quick-date-chip flex items-center gap-1">
-            <i class="fas fa-calendar-plus text-[10px]"></i>
-            <span data-i18n="tomorrow">Tomorrow</span>
-          </button>
-          <div onclick="openDateTimePicker('task-due-date', event)" class="dt-picker-wrap dt-date-pill text-xs rounded-lg px-2 py-1 focus-within:ring-2 focus-within:ring-blue-400 gap-1" data-i18n-aria-label="dueDateLabel">
-            <i class="fas fa-calendar-day text-[10px] text-blue-600 dark:text-blue-400 pointer-events-none"></i>
-            <span class="text-[10px] font-bold text-blue-700 dark:text-blue-300 pointer-events-none" data-i18n="shortDateLbl">Date</span>
-            <input type="date" id="task-due-date" onchange="onManualTaskDateChange()" class="bg-transparent border-none focus:outline-none text-xs text-gray-800 dark:text-gray-100 p-0">
+
+        <!-- Collapsible Composer Options Drawer (hidden until focus/type/mic) -->
+        <div id="task-options-drawer" class="hidden pt-2.5 mt-2 border-t border-gray-100 dark:border-gray-700/80">
+          <!-- Live NLP Time Detector Badge (hidden by default) -->
+          <div id="nl-badge" class="hidden mb-2 text-xs bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-300 px-2.5 py-1 rounded-lg flex items-center gap-1.5 font-medium">
+            <i class="fas fa-clock"></i> <span id="nl-badge-text"></span>
           </div>
-          <div onclick="openDateTimePicker('task-due-time', event)" class="dt-picker-wrap dt-time-pill text-xs rounded-lg px-2 py-1 focus-within:ring-2 focus-within:ring-amber-400 gap-1" data-i18n-aria-label="dueTimeLabel">
-            <i class="fas fa-clock text-[10px] text-amber-600 dark:text-amber-400 pointer-events-none"></i>
-            <span class="text-[10px] font-bold text-amber-800 dark:text-amber-300 pointer-events-none" data-i18n="shortTimeLbl">Time</span>
-            <input type="time" id="task-due-time" onchange="onManualTaskTimeChange()" class="bg-transparent border-none focus:outline-none text-xs text-gray-800 dark:text-gray-100 p-0">
-          </div>
-          <select id="task-reminder" onchange="nlAutoApplied.reminder = false" class="text-xs bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1 text-gray-700 dark:text-gray-200 focus:outline-none focus:border-blue-500 cursor-pointer">
-            <option value="" data-i18n="noReminder">No reminder</option>
-            <option value="0" data-i18n="reminderAtTime">At time</option>
-            <option value="5" data-i18n="rem5">5 min before</option>
-            <option value="10" data-i18n="rem10">10 min before</option>
-            <option value="15" data-i18n="rem15">15 min before</option>
-            <option value="30" data-i18n="rem30">30 min before</option>
-            <option value="60" data-i18n="rem60">1 hour before</option>
-            <option value="120" data-i18n="rem120">2 hours before</option>
-            <option value="1440" data-i18n="rem1440">1 day before</option>
-          </select>
-          <div class="flex items-center gap-1">
-            <button onclick="setPriority(0)" id="prio-0" class="priority-btn px-2 py-0.5 rounded-full text-xs font-medium border bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 border-gray-300 dark:border-gray-600" data-i18n="priorityLow">Low</button>
-            <button onclick="setPriority(1)" id="prio-1" class="priority-btn px-2 py-0.5 rounded-full text-xs font-medium border bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-700 active-med" data-i18n="priorityMed">Med</button>
-            <button onclick="setPriority(2)" id="prio-2" class="priority-btn px-2 py-0.5 rounded-full text-xs font-medium border bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 border-gray-300 dark:border-gray-600" data-i18n="priorityHigh">High</button>
-          </div>
-          <button onclick="toggleRecurrencePicker()" id="recurrence-btn" class="text-xs px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 hover:bg-blue-100 hover:text-blue-600 dark:hover:bg-blue-900 dark:hover:text-blue-400 transition flex items-center gap-1">
-            <i class="fas fa-repeat"></i>
-            <span data-i18n="noRepeat">No repeat</span>
-          </button>
-          <button onclick="clearTaskInputs()" class="text-xs px-2 py-1 rounded-lg text-gray-400 hover:text-red-500 transition" title="Clear">
-            <i class="fas fa-times"></i>
-          </button>
-        </div>
-        <!-- Recurrence Picker (hidden by default) -->
-        <div id="recurrence-picker" class="hidden mt-3 pt-3 border-t border-gray-100 dark:border-gray-700">
-          <div class="flex flex-wrap gap-2 mb-2">
-            <button onclick="setRecurrence('daily')" class="recurrence-opt text-xs px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-blue-100 dark:hover:bg-blue-900 transition" data-i18n="daily">Daily</button>
-            <button onclick="setRecurrence('weekly')" class="recurrence-opt text-xs px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-blue-100 dark:hover:bg-blue-900 transition" data-i18n="weekly">Weekly</button>
-            <button onclick="setRecurrence('monthly')" class="recurrence-opt text-xs px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-blue-100 dark:hover:bg-blue-900 transition" data-i18n="monthly">Monthly</button>
-          </div>
-          <div id="recurrence-weekdays" class="hidden flex gap-1 mb-2">
-            <button onclick="toggleWeekday(0)" class="wkday w-8 h-8 rounded-full text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">S</button>
-            <button onclick="toggleWeekday(1)" class="wkday w-8 h-8 rounded-full text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">M</button>
-            <button onclick="toggleWeekday(2)" class="wkday w-8 h-8 rounded-full text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">T</button>
-            <button onclick="toggleWeekday(3)" class="wkday w-8 h-8 rounded-full text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">W</button>
-            <button onclick="toggleWeekday(4)" class="wkday w-8 h-8 rounded-full text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">T</button>
-            <button onclick="toggleWeekday(5)" class="wkday w-8 h-8 rounded-full text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">F</button>
-            <button onclick="toggleWeekday(6)" class="wkday w-8 h-8 rounded-full text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">S</button>
-          </div>
-          <div class="flex items-center gap-2">
-            <label class="text-xs text-gray-500 dark:text-gray-400" data-i18n="endRepeat">End:</label>
-            <div onclick="openDateTimePicker('recurrence-end-date', event)" class="dt-picker-wrap dt-date-pill text-xs rounded-lg px-2 py-1 gap-1">
+          <!-- Task options row -->
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" id="task-quick-today" onclick="setTaskQuickDate(0)" class="quick-date-chip flex items-center gap-1">
+              <i class="fas fa-sun text-amber-500 text-[10px]"></i>
+              <span data-i18n="todayBtn">Today</span>
+            </button>
+            <button type="button" id="task-quick-tomorrow" onclick="setTaskQuickDate(1)" class="quick-date-chip flex items-center gap-1">
+              <i class="fas fa-calendar-plus text-[10px]"></i>
+              <span data-i18n="tomorrow">Tomorrow</span>
+            </button>
+            <div onclick="openDateTimePicker('task-due-date', event)" class="dt-picker-wrap dt-date-pill text-xs rounded-lg px-2 py-1 focus-within:ring-2 focus-within:ring-blue-400 gap-1" data-i18n-aria-label="dueDateLabel">
               <i class="fas fa-calendar-day text-[10px] text-blue-600 dark:text-blue-400 pointer-events-none"></i>
-              <input type="date" id="recurrence-end-date" class="bg-transparent border-none focus:outline-none text-xs text-gray-800 dark:text-gray-100 p-0">
+              <span class="text-[10px] font-bold text-blue-700 dark:text-blue-300 pointer-events-none" data-i18n="shortDateLbl">Date</span>
+              <input type="date" id="task-due-date" onchange="onManualTaskDateChange()" class="bg-transparent border-none focus:outline-none text-xs text-gray-800 dark:text-gray-100 p-0">
+            </div>
+            <div onclick="openDateTimePicker('task-due-time', event)" class="dt-picker-wrap dt-time-pill text-xs rounded-lg px-2 py-1 focus-within:ring-2 focus-within:ring-amber-400 gap-1" data-i18n-aria-label="dueTimeLabel">
+              <i class="fas fa-clock text-[10px] text-amber-600 dark:text-amber-400 pointer-events-none"></i>
+              <span class="text-[10px] font-bold text-amber-800 dark:text-amber-300 pointer-events-none" data-i18n="shortTimeLbl">Time</span>
+              <input type="time" id="task-due-time" onchange="onManualTaskTimeChange()" class="bg-transparent border-none focus:outline-none text-xs text-gray-800 dark:text-gray-100 p-0">
+            </div>
+            <select id="task-reminder" onchange="nlAutoApplied.reminder = false" class="text-xs bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1 text-gray-700 dark:text-gray-200 focus:outline-none focus:border-blue-500 cursor-pointer">
+              <option value="" data-i18n="noReminder">No reminder</option>
+              <option value="0" data-i18n="reminderAtTime">At time</option>
+              <option value="5" data-i18n="rem5">5 min before</option>
+              <option value="10" data-i18n="rem10">10 min before</option>
+              <option value="15" data-i18n="rem15">15 min before</option>
+              <option value="30" data-i18n="rem30">30 min before</option>
+              <option value="60" data-i18n="rem60">1 hour before</option>
+              <option value="120" data-i18n="rem120">2 hours before</option>
+              <option value="1440" data-i18n="rem1440">1 day before</option>
+            </select>
+            <select id="task-category" class="text-xs bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1 text-gray-700 dark:text-gray-200 focus:outline-none focus:border-blue-500 cursor-pointer">
+              <option value="" data-i18n="catNone">No category</option>
+              <option value="deen" data-i18n="catDeen">Deen</option>
+              <option value="work" data-i18n="catWork">Work</option>
+              <option value="personal" data-i18n="catPersonal">Personal</option>
+              <option value="shopping" data-i18n="catShopping">Shopping</option>
+              <option value="health" data-i18n="catHealth">Health</option>
+            </select>
+            <div class="flex items-center gap-1">
+              <button type="button" onclick="setPriority(0)" id="prio-0" class="priority-btn px-2 py-0.5 rounded-full text-xs font-medium border bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 border-gray-300 dark:border-gray-600" data-i18n="priorityLow">Low</button>
+              <button type="button" onclick="setPriority(1)" id="prio-1" class="priority-btn px-2 py-0.5 rounded-full text-xs font-medium border bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-700 active-med" data-i18n="priorityMed">Med</button>
+              <button type="button" onclick="setPriority(2)" id="prio-2" class="priority-btn px-2 py-0.5 rounded-full text-xs font-medium border bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 border-gray-300 dark:border-gray-600" data-i18n="priorityHigh">High</button>
+            </div>
+            <button type="button" onclick="toggleTaskStepsDrawer()" id="task-steps-btn" class="text-xs px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition flex items-center gap-1 font-semibold">
+              <i class="fas fa-list-check text-[11px]"></i>
+              <span data-i18n="stepsBtn">Steps</span>
+              <span id="task-steps-count" class="hidden bg-emerald-600 text-white text-[10px] px-1.5 rounded-full">0</span>
+            </button>
+            <button type="button" onclick="toggleRecurrencePicker()" id="recurrence-btn" class="text-xs px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 hover:bg-blue-100 hover:text-blue-600 dark:hover:bg-blue-900 dark:hover:text-blue-400 transition flex items-center gap-1">
+              <i class="fas fa-repeat"></i>
+              <span data-i18n="noRepeat">No repeat</span>
+            </button>
+            <button type="button" onclick="clearTaskInputs()" class="text-xs px-2 py-1 rounded-lg text-gray-400 hover:text-red-500 transition" title="Clear">
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
+
+          <!-- Inline Subtasks / Steps & Note Builder (toggled by + Steps) -->
+          <div id="task-extra-drawer" class="hidden mt-2.5 pt-2.5 border-t border-gray-100 dark:border-gray-700 space-y-2">
+            <div id="pending-subtasks-list" class="space-y-1"></div>
+            <div class="flex items-center gap-1.5">
+              <input type="text" id="new-step-input" enterkeyhint="done" onkeydown="if(event.key==='Enter'){event.preventDefault();addPendingStep();}" data-i18n-placeholder="addStepPlaceholder" placeholder="Add a step (Press Enter)..." class="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-xs text-gray-800 dark:text-white focus:outline-none focus:border-emerald-500">
+              <button type="button" onclick="addPendingStep()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex-shrink-0">
+                <i class="fas fa-plus me-1"></i><span data-i18n="addStepBtn">Add</span>
+              </button>
+            </div>
+            <input type="text" id="task-note-input" data-i18n-placeholder="taskNotePlaceholder" placeholder="Details, links, or phone number..." class="w-full px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50 text-xs text-gray-700 dark:text-gray-200 focus:outline-none focus:border-blue-500">
+          </div>
+
+          <!-- Recurrence Picker (hidden by default) -->
+          <div id="recurrence-picker" class="hidden mt-3 pt-3 border-t border-gray-100 dark:border-gray-700">
+            <div class="flex flex-wrap gap-2 mb-2">
+              <button type="button" onclick="setRecurrence('daily')" class="recurrence-opt text-xs px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-blue-100 dark:hover:bg-blue-900 transition" data-i18n="daily">Daily</button>
+              <button type="button" onclick="setRecurrence('weekly')" class="recurrence-opt text-xs px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-blue-100 dark:hover:bg-blue-900 transition" data-i18n="weekly">Weekly</button>
+              <button type="button" onclick="setRecurrence('monthly')" class="recurrence-opt text-xs px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-blue-100 dark:hover:bg-blue-900 transition" data-i18n="monthly">Monthly</button>
+            </div>
+            <div id="recurrence-weekdays" class="hidden flex gap-1 mb-2">
+              <button type="button" onclick="toggleWeekday(0)" class="wkday w-8 h-8 rounded-full text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">S</button>
+              <button type="button" onclick="toggleWeekday(1)" class="wkday w-8 h-8 rounded-full text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">M</button>
+              <button type="button" onclick="toggleWeekday(2)" class="wkday w-8 h-8 rounded-full text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">T</button>
+              <button type="button" onclick="toggleWeekday(3)" class="wkday w-8 h-8 rounded-full text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">W</button>
+              <button type="button" onclick="toggleWeekday(4)" class="wkday w-8 h-8 rounded-full text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">T</button>
+              <button type="button" onclick="toggleWeekday(5)" class="wkday w-8 h-8 rounded-full text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">F</button>
+              <button type="button" onclick="toggleWeekday(6)" class="wkday w-8 h-8 rounded-full text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">S</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <label class="text-xs text-gray-500 dark:text-gray-400" data-i18n="endRepeat">End:</label>
+              <div onclick="openDateTimePicker('recurrence-end-date', event)" class="dt-picker-wrap dt-date-pill text-xs rounded-lg px-2 py-1 gap-1">
+                <i class="fas fa-calendar-day text-[10px] text-blue-600 dark:text-blue-400 pointer-events-none"></i>
+                <input type="date" id="recurrence-end-date" class="bg-transparent border-none focus:outline-none text-xs text-gray-800 dark:text-gray-100 p-0">
+              </div>
             </div>
           </div>
         </div>
@@ -779,7 +836,7 @@
 
     <!-- ===== EDIT TASK MODAL ===== -->
     <div id="edit-task-modal" class="hidden fixed inset-0 bg-black/60 z-[90] flex items-center justify-center p-4">
-      <div class="bg-white dark:bg-gray-800 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-gray-700">
+      <div class="bg-white dark:bg-gray-800 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-gray-200 dark:border-gray-700 max-h-[90vh] overflow-y-auto">
         <h3 class="text-xl font-bold text-gray-800 dark:text-white mb-4" data-i18n="editTask">Edit Task</h3>
         <input type="text" id="edit-task-text" enterkeyhint="done" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-base focus:outline-none focus:border-blue-500 mb-3">
         <div class="flex items-center gap-2 mb-2">
@@ -814,13 +871,45 @@
             </div>
           </div>
         </div>
-        <div class="mb-4">
-          <label class="block text-xs text-gray-500 dark:text-gray-400 mb-1" data-i18n="priorityLabel">Priority</label>
-          <div class="flex gap-2">
-            <button type="button" onclick="setEditPriority(0)" id="edit-prio-0" class="flex-1 py-1.5 rounded-lg text-xs font-medium border bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-600" data-i18n="priorityLow">Low</button>
-            <button type="button" onclick="setEditPriority(1)" id="edit-prio-1" class="flex-1 py-1.5 rounded-lg text-xs font-medium border bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-600" data-i18n="priorityMed">Med</button>
-            <button type="button" onclick="setEditPriority(2)" id="edit-prio-2" class="flex-1 py-1.5 rounded-lg text-xs font-medium border bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-600" data-i18n="priorityHigh">High</button>
+        <div class="grid grid-cols-2 gap-3 mb-3">
+          <div class="min-w-0">
+            <label class="block text-xs text-gray-500 dark:text-gray-400 mb-1" data-i18n="categoryLabel">Category</label>
+            <select id="edit-task-category" class="w-full px-2.5 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-xs sm:text-sm text-gray-800 dark:text-white focus:outline-none focus:border-blue-500 cursor-pointer">
+              <option value="" data-i18n="catNone">No category</option>
+              <option value="deen" data-i18n="catDeen">Deen</option>
+              <option value="work" data-i18n="catWork">Work</option>
+              <option value="personal" data-i18n="catPersonal">Personal</option>
+              <option value="shopping" data-i18n="catShopping">Shopping</option>
+              <option value="health" data-i18n="catHealth">Health</option>
+            </select>
           </div>
+          <div class="min-w-0">
+            <label class="block text-xs text-gray-500 dark:text-gray-400 mb-1" data-i18n="priorityLabel">Priority</label>
+            <div class="flex gap-1">
+              <button type="button" onclick="setEditPriority(0)" id="edit-prio-0" class="flex-1 py-2 rounded-xl text-xs font-medium border bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-600" data-i18n="priorityLow">Low</button>
+              <button type="button" onclick="setEditPriority(1)" id="edit-prio-1" class="flex-1 py-2 rounded-xl text-xs font-medium border bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-600" data-i18n="priorityMed">Med</button>
+              <button type="button" onclick="setEditPriority(2)" id="edit-prio-2" class="flex-1 py-2 rounded-xl text-xs font-medium border bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-600" data-i18n="priorityHigh">High</button>
+            </div>
+          </div>
+        </div>
+        <!-- Subtasks / Steps Manager -->
+        <div class="mb-3">
+          <label class="flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-1.5">
+            <i class="fas fa-list-check text-[11px]"></i>
+            <span data-i18n="stepsLabel">Steps / Subtasks</span>
+          </label>
+          <div id="edit-subtasks-list" class="space-y-1.5 mb-2"></div>
+          <div class="flex items-center gap-1.5">
+            <input type="text" id="edit-new-step-input" enterkeyhint="done" onkeydown="if(event.key==='Enter'){event.preventDefault();addEditStep();}" data-i18n-placeholder="addStepPlaceholder" placeholder="Add a step (Press Enter)..." class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-xs sm:text-sm text-gray-800 dark:text-white focus:outline-none focus:border-emerald-500">
+            <button type="button" onclick="addEditStep()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex-shrink-0">
+              <i class="fas fa-plus me-1"></i><span data-i18n="addStepBtn">Add</span>
+            </button>
+          </div>
+        </div>
+        <!-- Task Note -->
+        <div class="mb-4">
+          <label class="block text-xs text-gray-500 dark:text-gray-400 mb-1" data-i18n="taskNoteLabel">Note (optional)</label>
+          <textarea id="edit-task-note" rows="2" data-i18n-placeholder="taskNotePlaceholder" placeholder="Details, links, or phone number..." class="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-xs sm:text-sm focus:outline-none focus:border-blue-500"></textarea>
         </div>
         <div class="flex justify-end gap-3 pt-2 border-t border-gray-100 dark:border-gray-700">
           <button type="button" onclick="closeEditModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition" data-i18n="cancel">Cancel</button>
@@ -1495,7 +1584,14 @@
         qiblaTurnLeft: "↶ Turn {deg}° left", qiblaTurnRight: "↷ Turn {deg}° right",
         nlApplied: "✓ Applied: {info}",
         compassTapToEnable: "🧭 Tap compass or Calibrate button to enable iPhone sensor",
-        compassNeedsCalib: "🧭 Live Compass — move phone in ∞ figure-8 to sharpen accuracy"
+        compassNeedsCalib: "🧭 Live Compass — move phone in ∞ figure-8 to sharpen accuracy",
+        searchTasksPlaceholder: "Search tasks, steps, or notes...",
+        noSearchResults: "No matching tasks found.",
+        catAll: "All", catNone: "No category", catDeen: "Deen", catWork: "Work",
+        catPersonal: "Personal", catShopping: "Shopping", catHealth: "Health",
+        stepsBtn: "Steps", stepsLabel: "Steps / Subtasks",
+        addStepPlaceholder: "Add a step (Press Enter)...", addStepBtn: "Add",
+        taskNoteLabel: "Note (optional)", taskNotePlaceholder: "Details, links, or phone number..."
       },
       ar: {
         myDay: "يومي", prayerReminders: "مواقيت الصلاة", qiblaNavigator: "محدد القبلة",
@@ -1660,7 +1756,14 @@
         qiblaTurnLeft: "↶ اتجه {deg}° يساراً", qiblaTurnRight: "↷ اتجه {deg}° يميناً",
         nlApplied: "✓ تم التحديد تلقائياً: {info}",
         compassTapToEnable: "🧭 المس البوصلة أو زر المعايرة بالأسفل لتفعيل مستشعر الآيفون",
-        compassNeedsCalib: "🧭 البوصلة نشطة — حرّك الهاتف بشكل ∞ لتحسين الدقة"
+        compassNeedsCalib: "🧭 البوصلة نشطة — حرّك الهاتف بشكل ∞ لتحسين الدقة",
+        searchTasksPlaceholder: "ابحث في المهام أو الخطوات أو الملاحظات...",
+        noSearchResults: "لا توجد مهام مطابقة للبحث.",
+        catAll: "الكل", catNone: "بدون تصنيف", catDeen: "عبادة", catWork: "عمل",
+        catPersonal: "شخصي", catShopping: "تسوق", catHealth: "صحة",
+        stepsBtn: "خطوات", stepsLabel: "الخطوات الفرعية",
+        addStepPlaceholder: "أضف خطوة (اضغط Enter)...", addStepBtn: "إضافة",
+        taskNoteLabel: "ملاحظة (اختياري)", taskNotePlaceholder: "تفاصيل أو روابط أو أرقام..."
       }
     };
 
@@ -1671,6 +1774,18 @@
     let activeSmartList = localStorage.getItem('alfatore_smartlist') || 'today';
     let selectedPriority = 1;
     let pendingRecurrence = { type: null, weekdays: [], endDate: null };
+    let activeTaskCategory = '';
+    let taskSearchQuery = '';
+    let pendingSubtasks = [];
+    let editSubtasks = [];
+    let expandedTaskSteps = new Set();
+    const TASK_CATEGORY_META = {
+      deen: { icon: '🕌', key: 'catDeen', cls: 'bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' },
+      work: { icon: '💼', key: 'catWork', cls: 'bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800' },
+      personal: { icon: '🏠', key: 'catPersonal', cls: 'bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800' },
+      shopping: { icon: '🛒', key: 'catShopping', cls: 'bg-amber-50 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800' },
+      health: { icon: '❤️', key: 'catHealth', cls: 'bg-rose-50 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800' }
+    };
 
     // ===== LOCAL DATA HELPERS =====
     // This app keeps every task, plan and setting on the device itself. There is no account and
@@ -1901,7 +2016,7 @@
           try { localStorage.setItem(k, String(payload.data[k])); } catch (e) {}
         });
         showToast(i18n[currentLang].restoreDone || '✅ Backup restored. Reloading…', 'success');
-        setTimeout(() => { window.location.href = window.location.pathname + '?v=61&t=' + Date.now(); }, 900);
+        setTimeout(() => { window.location.href = window.location.pathname + '?v=62&t=' + Date.now(); }, 900);
       };
       reader.onerror = () => showToast('❌ ' + (i18n[currentLang].restoreInvalid || 'That file is not an ABDO backup.'), 'error');
       reader.readAsText(file);
@@ -2158,53 +2273,259 @@
       updateStats();
     }
 
+    function taskMatchesFilters(t) {
+      if (!t) return false;
+      if (activeTaskCategory && (t.category || '') !== activeTaskCategory) return false;
+      if (taskSearchQuery) {
+        const catMeta = t.category && TASK_CATEGORY_META[t.category];
+        const catEn = catMeta ? (i18n.en[catMeta.key] || '') : '';
+        const catAr = catMeta ? (i18n.ar[catMeta.key] || '') : '';
+        const stepsTxt = Array.isArray(t.subtasks) ? t.subtasks.map(s => s && s.text ? s.text : '').join(' ') : '';
+        const hay = [t.text || '', t.note || '', t.category || '', catEn, catAr, stepsTxt].join(' ').toLowerCase();
+        if (!hay.includes(taskSearchQuery)) return false;
+      }
+      return true;
+    }
+    function toggleTaskSearch() {
+      const bar = document.getElementById('task-search-bar');
+      const btn = document.getElementById('task-search-btn');
+      const inp = document.getElementById('task-search-input');
+      if (!bar) return;
+      const opening = bar.classList.contains('hidden');
+      bar.classList.toggle('hidden', !opening);
+      if (btn) btn.classList.toggle('ring-2', opening);
+      if (btn) btn.classList.toggle('ring-blue-500', opening);
+      if (opening) {
+        if (inp) setTimeout(() => inp.focus(), 30);
+      } else {
+        clearTaskSearch(true);
+      }
+    }
+    function onTaskSearchInput(val) {
+      taskSearchQuery = (val || '').trim().toLowerCase();
+      renderActiveSmartList();
+    }
+    function clearTaskSearch(closeBar) {
+      const bar = document.getElementById('task-search-bar');
+      const btn = document.getElementById('task-search-btn');
+      const inp = document.getElementById('task-search-input');
+      taskSearchQuery = '';
+      if (inp) inp.value = '';
+      if (closeBar && bar) {
+        bar.classList.add('hidden');
+        if (btn) btn.classList.remove('ring-2', 'ring-blue-500');
+      } else if (inp) {
+        inp.focus();
+      }
+      renderActiveSmartList();
+    }
+    function setTaskCategoryFilter(cat) {
+      activeTaskCategory = (cat && activeTaskCategory === cat) ? '' : (cat || '');
+      document.querySelectorAll('#task-cat-tabs [data-cat]').forEach(btn => {
+        btn.classList.toggle('active', (btn.getAttribute('data-cat') || '') === activeTaskCategory);
+      });
+      const catSel = document.getElementById('task-category');
+      const inp = document.getElementById('task-input');
+      if (catSel && (!inp || !inp.value.trim())) {
+        catSel.value = activeTaskCategory;
+      }
+      renderActiveSmartList();
+    }
+    function expandTaskComposer() {
+      const drawer = document.getElementById('task-options-drawer');
+      const container = document.getElementById('add-task-container');
+      const wasHidden = drawer && drawer.classList.contains('hidden');
+      if (drawer) drawer.classList.remove('hidden');
+      if (container) {
+        container.classList.remove('p-2.5');
+        container.classList.add('p-3.5');
+      }
+      if (wasHidden && activeTaskCategory) {
+        const catSel = document.getElementById('task-category');
+        if (catSel && !catSel.value) catSel.value = activeTaskCategory;
+      }
+    }
+    function collapseTaskComposer() {
+      const drawer = document.getElementById('task-options-drawer');
+      const extra = document.getElementById('task-extra-drawer');
+      const rec = document.getElementById('recurrence-picker');
+      const badge = document.getElementById('nl-badge');
+      const container = document.getElementById('add-task-container');
+      if (drawer) drawer.classList.add('hidden');
+      if (extra) extra.classList.add('hidden');
+      if (rec) rec.classList.add('hidden');
+      if (badge) badge.classList.add('hidden');
+      if (container) {
+        container.classList.remove('p-3.5');
+        container.classList.add('p-2.5');
+      }
+    }
+    function toggleTaskStepsDrawer() {
+      const extra = document.getElementById('task-extra-drawer');
+      if (!extra) return;
+      const opening = extra.classList.contains('hidden');
+      extra.classList.toggle('hidden', !opening);
+      if (opening) {
+        const inp = document.getElementById('new-step-input');
+        if (inp) setTimeout(() => inp.focus(), 30);
+      }
+    }
+    function renderPendingSubtasks() {
+      const list = document.getElementById('pending-subtasks-list');
+      const countEl = document.getElementById('task-steps-count');
+      if (countEl) {
+        countEl.textContent = String(pendingSubtasks.length);
+        countEl.classList.toggle('hidden', pendingSubtasks.length === 0);
+      }
+      if (!list) return;
+      list.innerHTML = pendingSubtasks.map((s, idx) => `
+        <div class="flex items-center gap-2 bg-gray-50 dark:bg-gray-700/60 px-2.5 py-1 rounded-lg text-xs">
+          <input type="checkbox" ${s.done ? 'checked' : ''} onchange="togglePendingStep(${idx})" class="w-3.5 h-3.5 rounded accent-emerald-600 cursor-pointer flex-shrink-0">
+          <span class="flex-1 min-w-0 truncate ${s.done ? 'line-through text-gray-400' : 'text-gray-700 dark:text-gray-200'}">${escapeHtml(s.text)}</span>
+          <button type="button" onclick="removePendingStep(${idx})" class="text-gray-400 hover:text-red-500 px-1"><i class="fas fa-times"></i></button>
+        </div>`).join('');
+    }
+    function addPendingStep() {
+      const inp = document.getElementById('new-step-input');
+      if (!inp) return;
+      const txt = inp.value.trim();
+      if (!txt) return;
+      pendingSubtasks.push({ id: newLocalId('st'), text: txt, done: false });
+      inp.value = '';
+      renderPendingSubtasks();
+      inp.focus();
+    }
+    function togglePendingStep(idx) {
+      if (!pendingSubtasks[idx]) return;
+      pendingSubtasks[idx].done = !pendingSubtasks[idx].done;
+      renderPendingSubtasks();
+    }
+    function removePendingStep(idx) {
+      pendingSubtasks.splice(idx, 1);
+      renderPendingSubtasks();
+    }
+    function toggleTaskStepsExpand(ev, taskId) {
+      if (ev) ev.stopPropagation();
+      if (!taskId) return;
+      if (expandedTaskSteps.has(taskId)) expandedTaskSteps.delete(taskId);
+      else expandedTaskSteps.add(taskId);
+      renderActiveSmartList();
+    }
+    function toggleInlineSubtask(ev, taskIdx, stepIdx) {
+      if (ev) ev.stopPropagation();
+      const t = tasks[taskIdx];
+      if (!t || !Array.isArray(t.subtasks) || !t.subtasks[stepIdx]) return;
+      t.subtasks[stepIdx].done = !t.subtasks[stepIdx].done;
+      t.updated_ms = Date.now();
+      persistTasks();
+      renderActiveSmartList();
+    }
+    function deleteInlineSubtask(ev, taskIdx, stepIdx) {
+      if (ev) ev.stopPropagation();
+      const t = tasks[taskIdx];
+      if (!t || !Array.isArray(t.subtasks)) return;
+      t.subtasks.splice(stepIdx, 1);
+      t.updated_ms = Date.now();
+      persistTasks();
+      renderActiveSmartList();
+    }
+    function addInlineSubtask(taskIdx, inputEl) {
+      const t = tasks[taskIdx];
+      if (!t || !inputEl) return;
+      const txt = inputEl.value.trim();
+      if (!txt) return;
+      if (!Array.isArray(t.subtasks)) t.subtasks = [];
+      t.subtasks.push({ id: newLocalId('st'), text: txt, done: false });
+      if (t.id) expandedTaskSteps.add(String(t.id));
+      t.updated_ms = Date.now();
+      persistTasks();
+      renderActiveSmartList();
+    }
+
     function renderTaskRow(t) {
       const idx = tasks.indexOf(t);
       const isOverdue = t.due_date && t.due_date < getTodayString() && !t.done;
       const prioColors = { 0:'', 1:'bg-yellow-400', 2:'bg-red-500' };
-      const prioLabels = { 0:'', 1:'bg-yellow-400', 2:'bg-red-500' };
       const repeatBadge = t.recurrence_type ? `<i class="fas fa-repeat text-xs text-blue-400 dark:text-blue-500 me-1.5"></i>` : '';
       const reminderBadge = (t.reminder_minutes !== null && t.reminder_minutes !== undefined && !t.reminder_fired) ? `<i class="fas fa-bell text-xs text-amber-400 dark:text-amber-500 me-1.5"></i>` : '';
-      const dueBadge = t.due_date ? `<span class="text-xs ${isOverdue?'text-red-500 dark:text-red-400 font-medium':'text-gray-400 dark:text-gray-500'} ms-2 whitespace-nowrap">${t.due_time ? t.due_time+' ' : ''}${formatShortDate(t.due_date)}</span>` : '';
+      const dueBadge = t.due_date ? `<span class="text-xs ${isOverdue?'text-red-500 dark:text-red-400 font-medium':'text-gray-400 dark:text-gray-500'} whitespace-nowrap flex items-center gap-1"><i class="far fa-calendar text-[10px]"></i>${t.due_time ? t.due_time+' ' : ''}${formatShortDate(t.due_date)}</span>` : '';
       const isLibraryTask = t.library_id && !t.library_id.startsWith('khatmah_');
       const readDhikrBtn = (isLibraryTask && !t.done) ? `
-        <button onclick="openDhikrReaderForTask(event, ${idx})" class="bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-900/40 dark:hover:bg-emerald-900 text-emerald-700 dark:text-emerald-300 px-2.5 py-1 rounded-lg text-xs font-semibold ms-2 transition flex items-center gap-1 shadow-sm" title="Read Dhikr / Dua">
-          <i class="fas fa-book-open"></i>
+        <button onclick="openDhikrReaderForTask(event, ${idx})" class="bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-900/40 dark:hover:bg-emerald-900 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5 rounded-lg text-xs font-semibold transition flex items-center gap-1 shadow-sm" title="Read Dhikr / Dua">
+          <i class="fas fa-book-open text-[10px]"></i>
           <span>${i18n[currentLang].readAndCompleteBtn || 'Read & Complete'}</span>
         </button>` : '';
       const tapCounterBadge = (t.target_count > 1) ? `
-        <button onclick="incrementTaskTap(event, ${idx})" class="bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-900/60 dark:hover:bg-emerald-900 text-emerald-800 dark:text-emerald-200 px-2.5 py-0.5 rounded-full text-xs font-bold ms-2 transition shadow-sm flex items-center gap-1" title="Tap to increment">
+        <button onclick="incrementTaskTap(event, ${idx})" class="bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-900/60 dark:hover:bg-emerald-900 text-emerald-800 dark:text-emerald-200 px-2.5 py-0.5 rounded-full text-xs font-bold transition shadow-sm flex items-center gap-1" title="Tap to increment">
           <i class="fas fa-hand-pointer text-[10px]"></i>
           <span>${t.current_count || 0} / ${t.target_count}</span>
         </button>` : '';
+      const catMeta = t.category && TASK_CATEGORY_META[t.category];
+      const catBadge = catMeta ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold border ${catMeta.cls}">${catMeta.icon} ${escapeHtml(i18n[currentLang][catMeta.key] || t.category)}</span>` : '';
+      const notePreview = (t.note && t.note.trim()) ? `<p class="text-xs text-gray-400 dark:text-gray-500 truncate mt-0.5"><i class="fas fa-sticky-note me-1 text-[10px]"></i>${escapeHtml(t.note.trim())}</p>` : '';
+      const steps = Array.isArray(t.subtasks) ? t.subtasks : [];
+      const doneSteps = steps.filter(s => s && s.done).length;
+      const taskIdStr = String(t.id || idx);
+      const isStepsOpen = steps.length > 0 && expandedTaskSteps.has(taskIdStr);
+      const allStepsDone = steps.length > 0 && doneSteps === steps.length;
+      const stepsBadge = steps.length > 0 ? `
+        <button type="button" onclick="toggleTaskStepsExpand(event, '${escapeHtml(taskIdStr)}')" class="${allStepsDone ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-600'} hover:border-emerald-400 border px-2 py-0.5 rounded-full text-xs font-semibold transition flex items-center gap-1 flex-shrink-0">
+          <i class="fas fa-list-check text-[10px]"></i>
+          <span>${doneSteps}/${steps.length}</span>
+          <i class="fas fa-chevron-${isStepsOpen ? 'up' : 'down'} text-[9px] opacity-70"></i>
+        </button>` : '';
+      const hasMetaRow = !!(catBadge || stepsBadge || dueBadge || readDhikrBtn || tapCounterBadge);
+      const metaRowHtml = hasMetaRow ? `<div class="flex items-center flex-wrap gap-1.5 mt-1">${catBadge}${stepsBadge}${dueBadge}${readDhikrBtn}${tapCounterBadge}</div>` : '';
+      const inlineStepsHtml = isStepsOpen ? `
+        <div class="mt-2.5 pt-2 border-t border-gray-100 dark:border-gray-700/80 ps-8 pe-1 space-y-1.5">
+          ${steps.map((s, sIdx) => `
+            <div class="flex items-center gap-2 text-xs py-0.5">
+              <input type="checkbox" ${s && s.done ? 'checked' : ''} onclick="toggleInlineSubtask(event, ${idx}, ${sIdx})" class="w-4 h-4 rounded accent-emerald-600 cursor-pointer flex-shrink-0">
+              <span onclick="toggleInlineSubtask(event, ${idx}, ${sIdx})" class="flex-1 min-w-0 cursor-pointer ${s && s.done ? 'line-through text-gray-400 dark:text-gray-500' : 'text-gray-700 dark:text-gray-200'}">${escapeHtml((s && s.text) || '')}</span>
+              <button type="button" onclick="deleteInlineSubtask(event, ${idx}, ${sIdx})" class="text-gray-300 dark:text-gray-600 hover:text-red-500 dark:hover:text-red-400 px-1 transition"><i class="fas fa-times"></i></button>
+            </div>`).join('')}
+          <div class="flex items-center gap-1.5 pt-1">
+            <input type="text" enterkeyhint="done" onkeydown="if(event.key==='Enter'){event.preventDefault();addInlineSubtask(${idx}, this);}" placeholder="${escapeHtml(i18n[currentLang].addStepPlaceholder || 'Add a step...')}" class="flex-1 min-w-0 px-2.5 py-1 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50 text-xs text-gray-800 dark:text-white focus:outline-none focus:border-emerald-500">
+            <button type="button" onclick="addInlineSubtask(${idx}, this.previousElementSibling)" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex-shrink-0">${escapeHtml(i18n[currentLang].addStepBtn || 'Add')}</button>
+          </div>
+        </div>` : '';
       const prioDot = t.priority > 0 ? `<span class="w-2 h-2 rounded-full ${prioColors[t.priority]} me-2 flex-shrink-0 inline-block align-middle"></span>` : '';
       const borderClass = isOverdue ? 'border-red-200 dark:border-red-800/50' : 'border-gray-100 dark:border-gray-700';
       return `
-        <div class="flex items-center py-3 px-4 bg-white dark:bg-gray-800 border ${borderClass} rounded-xl group transition hover:shadow-md mb-2">
-          <input type="checkbox" ${t.done?'checked':''} onclick="toggleTask(${idx})" class="w-5 h-5 rounded-full border-gray-300 dark:border-gray-600 cursor-pointer accent-blue-600">
-          <span class="ms-3 flex-1 min-w-0">
-            ${prioDot}<span class="${t.done?'line-through text-gray-400 dark:text-gray-500':'text-gray-700 dark:text-gray-200 font-medium'}">${reminderBadge}${repeatBadge}${escapeHtml(t.text)}</span>
-          </span>
-          ${readDhikrBtn}
-          ${tapCounterBadge}
-          ${dueBadge}
-          <button onclick="openEditModal(${idx})" class="text-gray-400 dark:text-gray-500 hover:text-blue-500 dark:hover:text-blue-400 opacity-70 group-hover:opacity-100 transition text-base ms-2 flex-shrink-0 p-1" title="Edit"><i class="fas fa-pen"></i></button>
-          <button onclick="deleteTask(${idx})" class="text-gray-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 opacity-70 group-hover:opacity-100 transition text-base ms-1 flex-shrink-0 p-1" title="Delete"><i class="fas fa-trash-can"></i></button>
+        <div class="py-3 px-4 bg-white dark:bg-gray-800 border ${borderClass} rounded-xl group transition hover:shadow-md mb-2">
+          <div class="flex items-start">
+            <input type="checkbox" ${t.done?'checked':''} onclick="toggleTask(${idx})" class="w-5 h-5 mt-0.5 rounded-full border-gray-300 dark:border-gray-600 cursor-pointer accent-blue-600 flex-shrink-0">
+            <div class="ms-3 flex-1 min-w-0">
+              <div class="leading-snug">${prioDot}<span class="${t.done?'line-through text-gray-400 dark:text-gray-500':'text-gray-700 dark:text-gray-200 font-medium'}">${reminderBadge}${repeatBadge}${escapeHtml(t.text)}</span></div>
+              ${notePreview}
+              ${metaRowHtml}
+            </div>
+            <button onclick="openEditModal(${idx})" class="text-gray-400 dark:text-gray-500 hover:text-blue-500 dark:hover:text-blue-400 opacity-70 group-hover:opacity-100 transition text-base ms-2 flex-shrink-0 p-1" title="Edit"><i class="fas fa-pen"></i></button>
+            <button onclick="deleteTask(${idx})" class="text-gray-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 opacity-70 group-hover:opacity-100 transition text-base ms-1 flex-shrink-0 p-1" title="Delete"><i class="fas fa-trash-can"></i></button>
+          </div>
+          ${inlineStepsHtml}
         </div>`;
+    }
+
+    function renderFilteredEmptyState(defaultIcon, defaultMsg) {
+      if (taskSearchQuery || activeTaskCategory) {
+        return `<div class="text-center py-14"><i class="fas fa-search text-4xl text-gray-300 dark:text-gray-600 mb-3"></i><p class="text-gray-400 dark:text-gray-500 text-base">${i18n[currentLang].noSearchResults}</p></div>`;
+      }
+      return `<div class="text-center py-16"><i class="fas ${defaultIcon} text-5xl mb-4"></i><p class="text-gray-400 dark:text-gray-500 text-lg">${defaultMsg}</p></div>`;
     }
 
     function renderTodayView() {
       const list = document.getElementById('task-list');
       const todayStr = getTodayString();
-      const dueToday = tasks.filter(t => !t.done && t.status!=='cancelled' && t.due_date===todayStr);
-      const noDate = tasks.filter(t => !t.done && t.status!=='cancelled' && t.due_date===null);
+      const dueToday = tasks.filter(t => !t.done && t.status!=='cancelled' && t.due_date===todayStr && taskMatchesFilters(t));
+      const noDate = tasks.filter(t => !t.done && t.status!=='cancelled' && t.due_date===null && taskMatchesFilters(t));
       let html = '';
       dueToday.forEach(t => { html += renderTaskRow(t); });
       if (noDate.length > 0 && dueToday.length > 0) {
         html += `<div class="border-t border-gray-100 dark:border-gray-700 my-3 pt-3"><p class="text-xs text-gray-400 dark:text-gray-500 px-4 mb-2 font-medium uppercase tracking-wide">${i18n[currentLang].noDueDate}</p></div>`;
       }
       noDate.forEach(t => { html += renderTaskRow(t); });
-      if (!html) html = `<div class="text-center py-16"><i class="fas fa-clipboard-list text-5xl text-gray-300 dark:text-gray-600 mb-4"></i><p class="text-gray-400 dark:text-gray-500 text-lg">${i18n[currentLang].noTasksToday}</p></div>`;
+      if (!html) html = renderFilteredEmptyState('fa-clipboard-list text-gray-300 dark:text-gray-600', i18n[currentLang].noTasksToday);
       list.innerHTML = html;
       const oldB = document.getElementById('today-occ-banner');
       if (oldB) oldB.remove();
@@ -2213,45 +2534,47 @@
 
     function renderUpcomingView() {
       const list = document.getElementById('task-list');
-      const upcoming = getUpcomingTasks();
+      const upcoming = getUpcomingTasks().filter(taskMatchesFilters);
       const groups = groupTasksByDate(upcoming);
       let html = '';
       for (const [label, ts] of Object.entries(groups)) {
         html += `<div class="px-4 pt-4 pb-1"><h3 class="text-sm font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide">${label}</h3></div>`;
         ts.forEach(t => { html += renderTaskRow(t); });
       }
-      if (!html) html = `<div class="text-center py-16"><i class="fas fa-calendar-check text-5xl text-gray-300 dark:text-gray-600 mb-4"></i><p class="text-gray-400 dark:text-gray-500 text-lg">${i18n[currentLang].noUpcomingTasks}</p></div>`;
+      if (!html) html = renderFilteredEmptyState('fa-calendar-check text-gray-300 dark:text-gray-600', i18n[currentLang].noUpcomingTasks);
       list.innerHTML = html;
     }
 
     function renderOverdueView() {
       const list = document.getElementById('task-list');
-      const overdue = getOverdueTasks();
+      const overdue = getOverdueTasks().filter(taskMatchesFilters);
       let html = '';
       overdue.forEach(t => { html += renderTaskRow(t); });
-      if (!html) html = `<div class="text-center py-16"><i class="fas fa-check-circle text-5xl text-green-300 dark:text-green-600 mb-4"></i><p class="text-gray-400 dark:text-gray-500 text-lg">${i18n[currentLang].noOverdueTasks}</p></div>`;
+      if (!html) html = renderFilteredEmptyState('fa-check-circle text-green-300 dark:text-green-600', i18n[currentLang].noOverdueTasks);
       list.innerHTML = html;
     }
 
     function renderHighPriorityView() {
       const list = document.getElementById('task-list');
-      const high = getHighPriorityTasks();
+      const high = getHighPriorityTasks().filter(taskMatchesFilters);
       let html = '';
       high.forEach(t => { html += renderTaskRow(t); });
-      if (!html) html = `<div class="text-center py-16"><i class="fas fa-flag text-5xl text-gray-300 dark:text-gray-600 mb-4"></i><p class="text-gray-400 dark:text-gray-500 text-lg">${i18n[currentLang].noHighPriority}</p></div>`;
+      if (!html) html = renderFilteredEmptyState('fa-flag text-gray-300 dark:text-gray-600', i18n[currentLang].noHighPriority);
       list.innerHTML = html;
     }
 
     function renderAllTasksView() {
       const list = document.getElementById('task-list');
-      const { active, completed } = getAllTasks();
+      const all = getAllTasks();
+      const active = all.active.filter(taskMatchesFilters);
+      const completed = all.completed.filter(taskMatchesFilters);
       let html = '';
       active.forEach(t => { html += renderTaskRow(t); });
       if (completed.length > 0) {
         html += `<div class="border-t border-gray-100 dark:border-gray-700 my-3 pt-3"><p class="text-xs text-gray-400 dark:text-gray-500 px-4 mb-2 font-medium uppercase tracking-wide"><i class="fas fa-check me-1"></i>${i18n[currentLang].completed} (${completed.length})</p></div>`;
         completed.forEach(t => { html += renderTaskRow(t); });
       }
-      if (!html) html = `<div class="text-center py-16"><i class="fas fa-clipboard-list text-5xl text-gray-300 dark:text-gray-600 mb-4"></i><p class="text-gray-400 dark:text-gray-500 text-lg">${i18n[currentLang].noTasksAll}</p></div>`;
+      if (!html) html = renderFilteredEmptyState('fa-clipboard-list text-gray-300 dark:text-gray-600', i18n[currentLang].noTasksAll);
       list.innerHTML = html;
     }
 
@@ -2313,6 +2636,14 @@
       document.getElementById('task-due-date').value = '';
       document.getElementById('task-due-time').value = '';
       document.getElementById('task-reminder').value = '';
+      const catSel = document.getElementById('task-category');
+      if (catSel) catSel.value = activeTaskCategory || '';
+      const noteEl = document.getElementById('task-note-input');
+      if (noteEl) noteEl.value = '';
+      const stepEl = document.getElementById('new-step-input');
+      if (stepEl) stepEl.value = '';
+      pendingSubtasks = [];
+      renderPendingSubtasks();
       nlAutoApplied = { date: false, time: false, reminder: false };
       updateTaskQuickDateChips();
       setPriority(1);
@@ -2322,6 +2653,7 @@
       document.getElementById('recurrence-picker').classList.add('hidden');
       document.getElementById('recurrence-weekdays').classList.add('hidden');
       document.getElementById('recurrence-end-date').value = '';
+      collapseTaskComposer();
     }
 
     // ===== VOICE INPUT =====
@@ -2439,7 +2771,7 @@
 
     function checkForAppUpdate() {
       showToast(i18n[currentLang].checkingUpdateToast || '🔄 Checking for updates & reloading...', 'info');
-      const go = () => { window.location.href = window.location.pathname + '?v=61&t=' + Date.now(); };
+      const go = () => { window.location.href = window.location.pathname + '?v=62&t=' + Date.now(); };
       const wipe = (typeof caches !== 'undefined')
         ? caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k)))).catch(() => {})
         : Promise.resolve();
@@ -3007,6 +3339,7 @@
         if (badge) badge.classList.add('hidden');
         return;
       }
+      expandTaskComposer();
       const parsed = parseNaturalLanguageDate(val);
       if (parsed.date) {
         if (dateEl && (!dateEl.value || nlAutoApplied.date)) {
@@ -3074,11 +3407,25 @@
       }
       if (dueTime && !dueDate) { dueDate = getTodayString(); nlDate = nlDate || dueDate; }
 
+      const stepDraftEl = document.getElementById('new-step-input');
+      if (stepDraftEl && stepDraftEl.value.trim()) {
+        pendingSubtasks.push({ id: newLocalId('st'), text: stepDraftEl.value.trim(), done: false });
+        stepDraftEl.value = '';
+      }
+      const catEl = document.getElementById('task-category');
+      const noteEl = document.getElementById('task-note-input');
+      const taskCategory = (catEl && catEl.value) ? catEl.value : null;
+      const taskNote = (noteEl && noteEl.value) ? noteEl.value.trim() : '';
+      const taskSubtasks = pendingSubtasks.map(s => ({ id: s.id || newLocalId('st'), text: s.text, done: !!s.done }));
+
       const nowMs = Date.now();
       const task = {
         id: newLocalId('t'),
         text: taskText, done: false,
         due_date: dueDate, due_time: dueTime, priority: selectedPriority, status: 'pending',
+        category: taskCategory,
+        note: taskNote,
+        subtasks: taskSubtasks,
         recurrence_type: pendingRecurrence.type, recurrence_interval: 1,
         recurrence_weekdays: pendingRecurrence.type === 'weekly' ? pendingRecurrence.weekdays : [],
         recurrence_end: document.getElementById('recurrence-end-date').value || null,
@@ -3112,13 +3459,52 @@
     }
 
     document.addEventListener('click', function(e) {
-      if (isIOSDevice || ('ontouchstart' in window && navigator.maxTouchPoints > 0)) return;
       const container = document.getElementById('add-task-container');
       const inp = document.getElementById('task-input');
-      if (!container || !inp || !inp.value.trim() || container.contains(e.target)) return;
-      if (e.target && e.target.closest && e.target.closest('#sidebar, #bottom-nav, #smart-list-tabs, [id$="-modal"]')) return;
+      if (!container || !inp || container.contains(e.target)) return;
+      if (e.target && e.target.closest && e.target.closest('[id$="-modal"]')) return;
+      const hasDraft = !!inp.value.trim() || isRecording || pendingSubtasks.length > 0 ||
+        !!((document.getElementById('new-step-input') && document.getElementById('new-step-input').value.trim()) || '') ||
+        !!((document.getElementById('task-note-input') && document.getElementById('task-note-input').value.trim()) || '');
+      if (!hasDraft) {
+        collapseTaskComposer();
+        return;
+      }
+      if (isIOSDevice || ('ontouchstart' in window && navigator.maxTouchPoints > 0)) return;
+      if (!inp.value.trim()) return;
+      if (e.target && e.target.closest && e.target.closest('#sidebar, #bottom-nav, #smart-list-tabs, #task-cat-tabs, #task-search-bar, #task-search-btn')) return;
       saveCurrentTask();
     });
+
+    function renderEditSubtasks() {
+      const list = document.getElementById('edit-subtasks-list');
+      if (!list) return;
+      list.innerHTML = editSubtasks.map((s, idx) => `
+        <div class="flex items-center gap-2 bg-gray-50 dark:bg-gray-700/70 px-3 py-1.5 rounded-xl text-xs sm:text-sm">
+          <input type="checkbox" ${s.done ? 'checked' : ''} onchange="toggleEditStep(${idx})" class="w-4 h-4 rounded accent-emerald-600 cursor-pointer flex-shrink-0">
+          <span class="flex-1 min-w-0 truncate ${s.done ? 'line-through text-gray-400' : 'text-gray-800 dark:text-gray-100'}">${escapeHtml(s.text)}</span>
+          <button type="button" onclick="removeEditStep(${idx})" class="text-gray-400 hover:text-red-500 px-1"><i class="fas fa-times"></i></button>
+        </div>`).join('');
+    }
+    function addEditStep() {
+      const inp = document.getElementById('edit-new-step-input');
+      if (!inp) return;
+      const txt = inp.value.trim();
+      if (!txt) return;
+      editSubtasks.push({ id: newLocalId('st'), text: txt, done: false });
+      inp.value = '';
+      renderEditSubtasks();
+      inp.focus();
+    }
+    function toggleEditStep(idx) {
+      if (!editSubtasks[idx]) return;
+      editSubtasks[idx].done = !editSubtasks[idx].done;
+      renderEditSubtasks();
+    }
+    function removeEditStep(idx) {
+      editSubtasks.splice(idx, 1);
+      renderEditSubtasks();
+    }
 
     function openEditModal(idx) {
       editingTaskIndex = idx;
@@ -3127,6 +3513,14 @@
       document.getElementById('edit-task-text').value = t.text || '';
       document.getElementById('edit-task-date').value = t.due_date || '';
       document.getElementById('edit-task-time').value = t.due_time || '';
+      const catEl = document.getElementById('edit-task-category');
+      if (catEl) catEl.value = t.category || '';
+      const noteEl = document.getElementById('edit-task-note');
+      if (noteEl) noteEl.value = t.note || '';
+      const newStepEl = document.getElementById('edit-new-step-input');
+      if (newStepEl) newStepEl.value = '';
+      editSubtasks = Array.isArray(t.subtasks) ? t.subtasks.map(s => ({ id: (s && s.id) || newLocalId('st'), text: (s && s.text) || '', done: !!(s && s.done) })) : [];
+      renderEditSubtasks();
       updateEditQuickDateChips();
       setEditPriority(t.priority !== undefined ? t.priority : 1);
       const mod = document.getElementById('edit-task-modal');
@@ -3154,6 +3548,11 @@
       const t = tasks[editingTaskIndex];
       const newText = document.getElementById('edit-task-text').value.trim();
       if (!newText) { showToast('⚠️ Task text required', 'error'); return; }
+      const newStepEl = document.getElementById('edit-new-step-input');
+      if (newStepEl && newStepEl.value.trim()) {
+        editSubtasks.push({ id: newLocalId('st'), text: newStepEl.value.trim(), done: false });
+        newStepEl.value = '';
+      }
       const nextDate = document.getElementById('edit-task-date').value || null;
       const nextTime = document.getElementById('edit-task-time').value || null;
       if (nextDate !== t.due_date || nextTime !== t.due_time) {
@@ -3164,6 +3563,11 @@
       t.due_date = nextDate;
       t.due_time = nextTime;
       t.priority = editPriority;
+      const catEl = document.getElementById('edit-task-category');
+      t.category = (catEl && catEl.value) ? catEl.value : null;
+      const noteEl = document.getElementById('edit-task-note');
+      t.note = (noteEl && noteEl.value) ? noteEl.value.trim() : '';
+      t.subtasks = editSubtasks.map(s => ({ id: s.id || newLocalId('st'), text: s.text, done: !!s.done }));
       t.updated_ms = Date.now();
       persistTasks();
       closeEditModal();
@@ -3181,6 +3585,9 @@
           const newTask = {
             id: newLocalId('t'),
             text: t.text, done: false, due_date: next, due_time: t.due_time || null, priority: t.priority, status: 'pending',
+            category: t.category || null,
+            note: t.note || '',
+            subtasks: Array.isArray(t.subtasks) ? t.subtasks.map(s => ({ id: newLocalId('st'), text: (s && s.text) || '', done: false })) : [],
             recurrence_type: t.recurrence_type, recurrence_interval: t.recurrence_interval,
             recurrence_weekdays: t.recurrence_weekdays || [], recurrence_end: t.recurrence_end,
             recurrence_done_at: null, reminder_minutes: t.reminder_minutes ?? null, reminder_fired: false,
