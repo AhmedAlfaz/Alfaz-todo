@@ -90,20 +90,35 @@ function push_queue_path($uid) {
  */
 function push_send(array $ev, $external_id, array $cfg) {
     $body = push_cut((string)($ev['body'] ?? ''), $cfg['max_body']);
+    $subId = trim((string)($ev['sub_id'] ?? ''));
+    if ($subId === '' && preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', (string)$external_id)) {
+        $subId = (string)$external_id;
+    }
     $payload = [
-        'app_id'      => $cfg['app_id'],
-        'name'        => substr(preg_replace('/[^A-Za-z0-9_.:-]/', '', (string)($ev['id'] ?? '')), 0, 50),
-        // include_external_user_ids is the real v1 field. 'include_external_ids' does not exist,
-        // so the call addressed nobody and was rejected - while a minimal auth probe still
-        // returned 200, which is why 'key ACCEPTED' and 'failed=1' appeared together.
-        'include_external_user_ids' => [(string)$external_id],
-        'send_at'     => gmdate('Y-m-d\TH:i:s\Z', (int)$ev['send_at']),
-        'contents'    => ['en' => $body, 'ar' => $body],
-        'headings'    => ['en' => (string)($ev['title'] ?? ''), 'ar' => (string)($ev['title'] ?? '')],
-        'url'         => (string)($ev['link'] ?? './'),
-        'chrome_web_icon' => 'brand/abdo-icon-192-wb.png',
-        'ttl'         => 3600,                                // never deliver a prayer alert late by an hour
+        'app_id'           => $cfg['app_id'],
+        'name'             => substr(preg_replace('/[^A-Za-z0-9_.:-]/', '', (string)($ev['id'] ?? '')), 0, 50),
+        'contents'         => ['en' => $body, 'ar' => $body],
+        'headings'         => ['en' => (string)($ev['title'] ?? ''), 'ar' => (string)($ev['title'] ?? '')],
+        'chrome_web_icon'  => 'https://abdoapp.com/brand/abdo-icon-192-wb.png',
+        'chrome_web_badge' => 'https://abdoapp.com/brand/abdo-icon-192-wb.png',
+        'firefox_icon'     => 'https://abdoapp.com/brand/abdo-icon-192-wb.png',
+        'priority'         => 10,
+        'ttl'              => 1800,
     ];
+    if ($subId !== '') {
+        $payload['include_subscription_ids'] = [$subId];
+    } else {
+        $payload['include_aliases'] = ['external_id' => [(string)$external_id]];
+        $payload['target_channel'] = 'push';
+    }
+    $link = trim((string)($ev['link'] ?? ''));
+    if (preg_match('#^https?://#i', $link)) {
+        $payload['url'] = $link;
+    }
+    $sendAt = (int)($ev['send_at'] ?? 0);
+    if ($sendAt > time() + 30) {
+        $payload['send_after'] = gmdate('Y-m-d\TH:i:s\Z', $sendAt);
+    }
     if ($cfg['transport'] !== 'onesignal') {
         @file_put_contents($cfg['dir'] . '/transport.log',
             json_encode(['t' => date('c'), 'dry' => true, 'payload' => $payload]) . "\n", FILE_APPEND);
@@ -150,11 +165,18 @@ function push_cancel($notification_id, $external_id, array $cfg) {
     if ($cfg['transport'] !== 'onesignal' || !$notification_id || strpos($notification_id, 'log-') === 0) {
         return true;
     }
+    if ($cfg['app_id'] === '' || $cfg['rest_key'] === '') {
+        return false;
+    }
     $url = 'https://onesignal.com/api/v1/notifications/' . rawurlencode($notification_id)
-         . '?app_id=' . rawurlencode($cfg['app_id'])
-         . '&external_id=' . rawurlencode($external_id);
+         . '?app_id=' . rawurlencode($cfg['app_id']);
     $ch = curl_init($url);
-    curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => 'DELETE', CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10]);
+    curl_setopt_array($ch, [
+        CURLOPT_CUSTOMREQUEST  => 'DELETE',
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 10,
+        CURLOPT_HTTPHEADER     => ['Authorization: Basic ' . $cfg['rest_key']],
+    ]);
     curl_exec($ch);
     $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);

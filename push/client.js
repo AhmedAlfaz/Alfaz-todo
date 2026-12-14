@@ -19,7 +19,9 @@
   var osReady = false;
   var lastSynced = 0;
   var pendingSyncTimer = null;
-  var MIN_SYNC_GAP_MS = 15000;
+  var pendingSyncReason = '';
+  var MIN_SYNC_GAP_MS = 4000;
+  var lastKnownTz = '';
 
   function ls(k, v) {
     try {
@@ -60,42 +62,83 @@
     return true;
   }
 
-  // iOS: push needs a home-screen install. Since iOS 17.4 EU users get no standalone mode at all,
-  // so promising them alerts would be a lie. We stay quiet instead of prompting.
-  function pushLooksImpossible() {
+  function isIOSDeviceUA() {
     var ua = navigator.userAgent || '';
-    var ios = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-    if (!ios) return false;
-    var standalone = false;
-    try { standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) {}
-    if (standalone) return false;
-    var tz = '';
-    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
-    return !standalone || /^Europe\//.test(tz);
+    return /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  }
+  function isStandaloneMode() {
+    try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; }
+  }
+  function currentTimezone() {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; }
+  }
+  function pushLooksImpossible() {
+    if (!isIOSDeviceUA()) return false;
+    return !isStandaloneMode();
+  }
+  function resolveSwPaths() {
+    var basePath = location.pathname.replace(/[^/]*$/, '');
+    if (!basePath.startsWith('/')) basePath = '/' + basePath;
+    var rawSw = (cfg && cfg.swPath) || 'push/onesignal/OneSignalSDKWorker.js';
+    var rawScope = (cfg && cfg.swParam && cfg.swParam.scope) || 'push/onesignal/';
+    var swPath = rawSw.startsWith('/') ? rawSw.slice(1) : rawSw;
+    var scopePath = rawScope.startsWith('/') ? rawScope : (basePath + rawScope);
+    if (!scopePath.endsWith('/')) scopePath += '/';
+    return { swPath: swPath, swParam: { scope: scopePath } };
+  }
+  function readSubIdSync(OS) {
+    try {
+      if (OS && OS.User && OS.User.pushSubscription) {
+        if (OS.User.pushSubscription.id) return String(OS.User.pushSubscription.id);
+        if (typeof OS.User.pushSubscription.get === 'function') {
+          var s = OS.User.pushSubscription.get();
+          if (s && s.id) return String(s.id);
+        }
+      }
+    } catch (e) {}
+    return '';
+  }
+  function waitSubscriptionId(OS, timeoutMs) {
+    var immediate = readSubIdSync(OS);
+    if (immediate) return Promise.resolve(immediate);
+    var p = Promise.resolve('');
+    try {
+      if (OS && OS.User && OS.User.pushSubscription && typeof OS.User.pushSubscription.getIdAsync === 'function') {
+        p = Promise.resolve(OS.User.pushSubscription.getIdAsync()).catch(function () { return ''; });
+      }
+    } catch (e) {}
+    return p.then(function (id) {
+      if (id) return String(id);
+      return new Promise(function (resolve) {
+        var deadline = Date.now() + (timeoutMs || 2400);
+        var tick = function () {
+          var cur = readSubIdSync(OS);
+          if (cur || Date.now() >= deadline) { resolve(cur || ''); return; }
+          setTimeout(tick, 200);
+        };
+        setTimeout(tick, 180);
+      });
+    });
   }
 
   // ---- OneSignal init ----
   function initOneSignal() {
+    lastKnownTz = currentTimezone();
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     window.OneSignalDeferred.push(function (OneSignal) {
+      var swCfg = resolveSwPaths();
+      var initPromise;
       try {
-        OneSignal.init({
+        initPromise = Promise.resolve(OneSignal.init({
           appId: cfg.appId,
-          serviceWorkerPath: cfg.swPath || 'push/onesignal/OneSignalSDKWorker.js',
-          serviceWorkerParam: cfg.swParam || { scope: 'push/onesignal/' },
-          // We own the prompt (soft-ask only, never on load) and we do not want a "thanks for
-          // subscribing" message landing on top of a real prayer alert.
+          serviceWorkerPath: swCfg.swPath,
+          serviceWorkerParam: swCfg.swParam,
           autoPrompt: false,
-          // Off by default and it counts page views in localStorage (os_pageViews). An Islamic
-          // app that advertises privacy has no business measuring browsing without asking.
           pageViewsEnabled: false,
           welcomeNotification: { disable: true },
           notify: true
-        });
-        osReady = true;
-      } catch (e) { osReady = false; return; }   // a broken SDK must never surface as an ABDO error
-      // OneSignal reports a wrong-origin appId with a page error. That is our own doing (one file
-      // serves both origins), so contain it: no red console line for the user, no ABDO breakage.
+        }));
+      } catch (e) { osReady = false; return; }
       window.addEventListener('error', function (ev) {
         var m = ev && ev.message || '';
         if (/Can only be used on|AppID doesn't match existing apps|OneSignal/i.test(m)) {
@@ -104,8 +147,33 @@
           ev.preventDefault();
         }
       }, true);
-      if (state() === 'on') { try { enable(true).catch(function () {}); } catch (e) {} }
-      else maybeAsk();
+      initPromise.then(function () {
+        osReady = true;
+        try {
+          if (OneSignal.User && OneSignal.User.pushSubscription && typeof OneSignal.User.pushSubscription.addEventListener === 'function') {
+            OneSignal.User.pushSubscription.addEventListener('change', function (ev) {
+              var nextId = (ev && ev.current && ev.current.id) || readSubIdSync(OneSignal);
+              if (nextId && nextId !== ls('alfaz_push_player')) {
+                ls('alfaz_push_player', String(nextId));
+                try { reportState(); } catch (e0) {}
+                if (state() === 'on') syncPush('sub-change');
+              }
+            });
+          }
+        } catch (e) {}
+        try { reportState(); } catch (e) {}
+        if (state() === 'on') {
+          var existingId = readSubIdSync(OneSignal);
+          if (existingId) ls('alfaz_push_player', existingId);
+          try { if (typeof OneSignal.login === 'function') OneSignal.login(pushUid()); } catch (e) {}
+          syncPush('boot');
+        } else {
+          maybeAsk();
+        }
+      }).catch(function () {
+        osReady = false;
+        try { reportState(); } catch (e) {}
+      });
     });
   }
 
@@ -133,19 +201,55 @@
 
   function enable(silent) {
     if (!osReady || !window.OneSignal) return Promise.reject(new Error('OneSignal not ready'));
-    return window.OneSignal.User.pushSubscription.optIn()
-      .then(function () { return window.OneSignal.User.pushSubscription.getIdAsync(); })
+    var OS = window.OneSignal;
+    var permStep = Promise.resolve(true);
+    if (!silent) {
+      try {
+        if (OS.Notifications && typeof OS.Notifications.requestPermission === 'function' && ('Notification' in window) && Notification.permission === 'default') {
+          permStep = Promise.resolve(OS.Notifications.requestPermission());
+        } else if (('Notification' in window) && Notification.permission === 'default') {
+          permStep = Notification.requestPermission().then(function (p) { return p === 'granted'; });
+        }
+      } catch (e) {}
+    }
+    return permStep
+      .then(function () {
+        if (('Notification' in window) && Notification.permission === 'denied') {
+          throw new Error('Notification permission denied');
+        }
+        try { if (typeof OS.login === 'function') OS.login(pushUid()); } catch (e) {}
+        return Promise.resolve(OS.User.pushSubscription.optIn());
+      })
+      .then(function () { return waitSubscriptionId(OS, 2800); })
       .then(function (id) {
         if (id) ls('alfaz_push_player', id);
         setState('on'); try { reportState(); } catch (e) {}
+        if (typeof updateNotifButton === 'function') { try { updateNotifButton(); } catch (e) {} }
         if (!silent) { try { showToast(i18n[currentLang].pushOnToast || '🔔 Alerts are on', 'success'); } catch (e) {} }
         return syncPush('enable');
       })
       .catch(function (err) {
-        // Explicitly NOT claiming success: no state flip, no toast that promises alerts.
         if (!silent) { try { showToast(i18n[currentLang].pushFailToast || 'Could not turn on alerts', 'error'); } catch (e) {} }
         throw err;
       });
+  }
+
+  function requestAndEnable() {
+    if (osReady && window.OneSignal) return enable(false);
+    if ('Notification' in window && Notification.permission === 'default') {
+      return Notification.requestPermission().then(function (p) {
+        if (p !== 'granted') throw new Error('Permission not granted');
+        if (osReady && window.OneSignal) return enable(true);
+        setState('on');
+        return null;
+      });
+    }
+    if ('Notification' in window && Notification.permission === 'granted') {
+      setState('on');
+      if (osReady && window.OneSignal) return enable(true);
+      return Promise.resolve(null);
+    }
+    return Promise.reject(new Error('Push unavailable'));
   }
 
   function disable() {
@@ -158,31 +262,58 @@
   // Prayer times come from the app's own fetch (today only), so days 2..7 reuse today's times
   // until a later tier computes them locally. A few minutes of drift on a "time to pray" nudge
   // beats no nudge; exact times for tasks and plans are not approximated at all.
+  function localIsoStamp(d) {
+    return isoDay(d) + 'T' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':00';
+  }
+  function appLaunchUrl() {
+    try { return location.origin + location.pathname.replace(/[^/]*$/, ''); } catch (e) { return './'; }
+  }
+  function timingsForDayOffset(d, now) {
+    try {
+      if (typeof prayerTimings !== 'object' || !prayerTimings) return null;
+      var target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d);
+      var ds = ('0' + target.getDate()).slice(-2) + '-' + ('0' + (target.getMonth() + 1)).slice(-2) + '-' + target.getFullYear();
+      if (typeof cacheGetSync === 'function' && typeof prayerTimesInDeviceClock === 'function') {
+        var raw = cacheGetSync('alfatore_prayers_' + ds);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          var conv = prayerTimesInDeviceClock(parsed, ds);
+          if (conv && conv.Fajr) return conv;
+        }
+      }
+    } catch (e) {}
+    return (typeof prayerTimings === 'object' && prayerTimings) ? prayerTimings : null;
+  }
+
   function buildEvents() {
     var ev = [], now = new Date();
     var ar = (typeof currentLang === 'string' && currentLang === 'ar');
+    var linkUrl = appLaunchUrl();
+    var cap = (cfg && cfg.maxEvents) || 120;
     try {
-      if (typeof prayerTimings === 'object' && prayerTimings) {
-        var keep = { Fajr: 1, Dhuhr: 1, Asr: 1, Maghrib: 1, Isha: 1 };
-        for (var d = 0; d < 7; d++) {
-          for (var p in prayerTimings) {
-            if (!keep[p]) continue;
-            var t = String(prayerTimings[p] || '').match(/(\d{1,2}):(\d{2})/);
-            if (!t) continue;
-            var day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d,
-                              +t[1], +t[2] - (cfg.leadMinutes || 0), 0, 0);
-            if (day.getTime() < Date.now() - 60000) continue;
-            if (ev.length >= (cfg.maxEvents || 60)) break;
-            var pDisp = (ar && typeof prayerNamesAr === 'object' && prayerNamesAr && prayerNamesAr[p]) ? prayerNamesAr[p] : p;
-            ev.push({ id: 'p:' + p + ':' + isoDay(day), send_at: Math.floor(day.getTime() / 1000),
-                      title: '🕌 ' + pDisp,
-                      body: pDisp + ' — ' + (ar ? 'حان وقت الصلاة' : 'time to pray'),
-                      link: './' });
-          }
+      var keep = { Fajr: 1, Dhuhr: 1, Asr: 1, Maghrib: 1, Isha: 1 };
+      for (var d = 0; d < 7; d++) {
+        var dayTimings = timingsForDayOffset(d, now);
+        if (!dayTimings) continue;
+        for (var p in dayTimings) {
+          if (!keep[p]) continue;
+          var t = String(dayTimings[p] || '').match(/(\d{1,2}):(\d{2})/);
+          if (!t) continue;
+          var day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d,
+                             +t[1], +t[2] - ((cfg && cfg.leadMinutes) || 0), 0, 0);
+          if (day.getTime() < Date.now() - 60000) continue;
+          if (ev.length >= cap) break;
+          var pDisp = (ar && typeof prayerNamesAr === 'object' && prayerNamesAr && prayerNamesAr[p]) ? prayerNamesAr[p] : p;
+          ev.push({ id: 'p:' + p + ':' + isoDay(day),
+                    send_at: Math.floor(day.getTime() / 1000),
+                    local_iso: localIsoStamp(day),
+                    title: '🕌 ' + pDisp,
+                    body: pDisp + ' — ' + (ar ? 'حان وقت الصلاة' : 'time to pray'),
+                    link: linkUrl });
         }
       }
       if (typeof tasks === 'object' && tasks) {
-        for (var i = 0; i < tasks.length && ev.length < 120; i++) {
+        for (var i = 0; i < tasks.length && ev.length < cap; i++) {
           var tk = tasks[i];
           if (!tk || tk.completed || tk.done || tk.status === 'cancelled') continue;
           if (tk.reminder_fired && !tk.snooze_until) continue;
@@ -190,12 +321,14 @@
           if (!at || at.getTime() < Date.now() - 60000) continue;
           var tid = tk.id ? String(tk.id) : (tk.due_date + ':' + String(tk.text || '').slice(0, 24));
           ev.push({ id: 't:' + tid,
-                    send_at: Math.floor(at.getTime() / 1000), title: '✅',
-                    body: String(tk.text || '').slice(0, 120), link: './' });
+                    send_at: Math.floor(at.getTime() / 1000),
+                    local_iso: localIsoStamp(at),
+                    title: '✅',
+                    body: String(tk.text || '').slice(0, 120), link: linkUrl });
         }
       }
       if (typeof userPlans === 'object' && userPlans) {
-        for (var j = 0; j < userPlans.length && ev.length < 120; j++) {
+        for (var j = 0; j < userPlans.length && ev.length < cap; j++) {
           var pl = userPlans[j];
           if (!pl || !pl.date || !pl.time) continue;
           var plRem = (pl.reminder_minutes !== null && pl.reminder_minutes !== undefined) ? (+pl.reminder_minutes) : 0;
@@ -209,9 +342,11 @@
             var fire = new Date(dd.getFullYear(), dd.getMonth(), dd.getDate(),
                                 +hm[1], +hm[2] - plRem, 0, 0);
             if (fire.getTime() < Date.now() - 60000) continue;
-            if (ev.length >= 120) break;
-            ev.push({ id: 'pl:' + pl.id + ':' + iso, send_at: Math.floor(fire.getTime() / 1000),
-                      title: '📅', body: String(pl.title || '').slice(0, 120), link: './' });
+            if (ev.length >= cap) break;
+            ev.push({ id: 'pl:' + pl.id + ':' + iso,
+                      send_at: Math.floor(fire.getTime() / 1000),
+                      local_iso: localIsoStamp(fire),
+                      title: '📅', body: String(pl.title || '').slice(0, 120), link: linkUrl });
           }
         }
       }
@@ -239,39 +374,66 @@
     } catch (e) { return null; }
   }
 
+  var PRIORITY_REASONS = {
+    enable: 1, disable: 1, signout: 1, 'sub-change': 1,
+    prayers: 1, location: 1, method: 1, azan: 1, lang: 1, timezone: 1, online: 1, flush: 1
+  };
   function scheduleSync(reason) {
     if (!cfg || !cfg.syncUrl || state() !== 'on') return;
+    pendingSyncReason = reason || pendingSyncReason || 'scheduled';
     if (pendingSyncTimer) clearTimeout(pendingSyncTimer);
+    var isPriority = !!PRIORITY_REASONS[pendingSyncReason];
     var elapsed = Date.now() - lastSynced;
-    var waitMs = elapsed < MIN_SYNC_GAP_MS ? Math.max(1200, MIN_SYNC_GAP_MS - elapsed + 100) : 1200;
+    var waitMs = isPriority ? 350 : (elapsed < MIN_SYNC_GAP_MS ? Math.max(800, MIN_SYNC_GAP_MS - elapsed + 100) : 800);
     pendingSyncTimer = setTimeout(function () {
+      var r = pendingSyncReason;
       pendingSyncTimer = null;
-      syncPush(reason || 'scheduled');
+      pendingSyncReason = '';
+      syncPush(r || 'scheduled');
     }, waitMs);
   }
 
-  function syncPush(reason) {
+  function syncPush(reason, useKeepalive) {
     if (!cfg || !cfg.syncUrl) return Promise.resolve(null);
     var isClear = (reason === 'disable' || reason === 'signout');
     if (!isClear && state() !== 'on') return Promise.resolve(null);
-    var urgent = (reason === 'enable' || isClear);
+    var urgent = isClear || !!PRIORITY_REASONS[reason];
     if (!urgent && Date.now() - lastSynced < MIN_SYNC_GAP_MS) {
       scheduleSync(reason);
       return Promise.resolve(null);
     }
-    if (pendingSyncTimer) { clearTimeout(pendingSyncTimer); pendingSyncTimer = null; }
+    if (pendingSyncTimer) { clearTimeout(pendingSyncTimer); pendingSyncTimer = null; pendingSyncReason = ''; }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       return Promise.resolve(null);
     }
+    var liveSubId = readSubIdSync(window.OneSignal) || playerId() || '';
+    if (liveSubId && liveSubId !== playerId()) ls('alfaz_push_player', liveSubId);
     var ev = [];
     if (!isClear) {
       try { ev = buildEvents(); } catch (e) {}
     }
-    var body = { uid: pushUid(), token: '', player: playerId() || pushUid(), events: ev };
+    var tz = currentTimezone();
+    lastKnownTz = tz;
+    var body = {
+      uid: pushUid(),
+      token: '',
+      player: liveSubId || pushUid(),
+      sub_id: liveSubId,
+      tz: tz,
+      tz_offset: -new Date().getTimezoneOffset(),
+      method: parseInt(ls('alfaz_calc_method') || '5', 10) || 5,
+      azan: ls('alfaz_azan_sound') || '0',
+      events: ev
+    };
     lastSynced = Date.now();
     var prep = deriveToken(body.uid, cfg.appId).then(function (t) { body.token = t; return body; });
     return prep.then(function (payload) {
-      return fetch(cfg.syncUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      return fetch(cfg.syncUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        keepalive: !!useKeepalive
+      });
     })
       .then(function (r) { return r.json().catch(function () { return {}; }); })
       .then(function (j) { try { window.__abdoPush.lastSync = j; } catch (e) {} return j; })
@@ -318,10 +480,7 @@
 
   window.abdoPushAccept = function () {
     closeAsk();
-    var go = function () { try { enable(false).catch(function () {}); } catch (e) {} };
-    if ('Notification' in window && Notification.permission === 'default') {
-      try { Notification.requestPermission().then(function (p) { if (p === 'granted') go(); }); } catch (e) {}
-    } else go();
+    try { requestAndEnable().catch(function () {}); } catch (e) {}
   };
   window.abdoPushLater = function () {
     closeAsk();
@@ -436,8 +595,7 @@
     try {
       var el = document.getElementById('app-version-num');
       if (!el) return;
-      var ver = 'v?';
-      try { ver = window.__abdoPushVersion || ver; } catch (e) {}
+      var ver = (window.__abdoPushVersion || window.ABDO_APP_VERSION || 'v63');
       var state = ls(STATE_KEY);
       var label = state === 'on' ? 'alerts ON' : (state === 'off' ? 'alerts OFF' : 'not asked');
       var sdk = !cfg ? 'no config here' : (!window.OneSignal ? 'sdk missing' : 'sdk loading');
@@ -471,9 +629,28 @@
     try {
       window.__abdoPush = { cfg: cfg, state: state, decided: decided, buildEvents: buildEvents,
                             sync: syncPush, scheduleSync: scheduleSync, uid: pushUid, markInterested: markInterested,
-                            maybeAsk: maybeAsk, enable: enable, disable: disable };
+                            maybeAsk: maybeAsk, enable: enable, disable: disable, requestAndEnable: requestAndEnable,
+                            isIOSNonStandalone: function () { return isIOSDeviceUA() && !isStandaloneMode(); } };
     } catch (e) {}
     initOneSignal();
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        if (pendingSyncTimer && state() === 'on') {
+          syncPush('flush', true);
+        }
+      } else if (state() === 'on') {
+        var nowTz = currentTimezone();
+        if (nowTz && lastKnownTz && nowTz !== lastKnownTz) {
+          lastKnownTz = nowTz;
+          scheduleSync('timezone');
+        }
+      }
+    });
+    window.addEventListener('pagehide', function () {
+      if (pendingSyncTimer && state() === 'on') {
+        syncPush('flush', true);
+      }
+    });
   }
 
   function start() {
@@ -495,19 +672,41 @@
   // what is actually deployed; the label falls back to 'v?' rather than staying blank.
   function readVersion() {
     try {
-      if (!('caches' in window)) return;
+      if (window.ABDO_APP_VERSION && !window.__abdoPushVersion) {
+        window.__abdoPushVersion = window.ABDO_APP_VERSION;
+      }
+      if ('serviceWorker' in navigator && navigator.serviceWorker.controller && typeof MessageChannel !== 'undefined') {
+        try {
+          var ch = new MessageChannel();
+          ch.port1.onmessage = function (ev) {
+            if (ev && ev.data && ev.data.version) {
+              window.__abdoPushVersion = String(ev.data.version);
+              reportState();
+            }
+          };
+          navigator.serviceWorker.controller.postMessage({ type: 'GET_VERSION' }, [ch.port2]);
+        } catch (e0) {}
+      }
+      if (!('caches' in window)) { reportState(); return; }
       caches.keys().then(function (ks) {
+        var maxNum = -1;
         for (var i = 0; i < ks.length; i++) {
           var m = /^alfaz-todo-v(\d+)$/.exec(ks[i]);
-          if (m) { window.__abdoPushVersion = 'v' + m[1]; }
+          if (m && (+m[1]) > maxNum) maxNum = +m[1];
         }
+        if (maxNum > 0) window.__abdoPushVersion = 'v' + maxNum;
       }).catch(function () {}).then(function () { reportState(); });
-    } catch (e) {}
+    } catch (e) { reportState(); }
   }
+  window.__abdoRefreshVersion = readVersion;
 
   window.addEventListener('load', function () {
     readVersion();
     reportState();
+    if ('serviceWorker' in navigator) {
+      try { navigator.serviceWorker.ready.then(function () { readVersion(); }).catch(function () {}); } catch (e) {}
+      try { navigator.serviceWorker.addEventListener('controllerchange', readVersion); } catch (e) {}
+    }
     start();
     document.addEventListener('signout', clearOnSignOut);
   });

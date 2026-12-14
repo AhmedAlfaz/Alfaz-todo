@@ -188,6 +188,12 @@
     .task-cat-chip { padding: 0.25rem 0.65rem; border-radius: 9999px; font-size: 11px; font-weight: 600; border: 1px solid #e5e7eb; background: #ffffff; color: #4b5563; white-space: nowrap; transition: all 0.15s ease; }
     .dark .task-cat-chip { background: #1f2937; border-color: #374151; color: #d1d5db; }
     .task-cat-chip.active { background: #2563eb; border-color: #2563eb; color: #ffffff; }
+    .auto-task-textarea { resize: none; overflow-y: auto; line-height: 1.45; max-height: 180px; }
+    @keyframes micStopPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
+      50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+    }
+    .mic-stop-active { background-color: #ef4444 !important; color: #ffffff !important; animation: micStopPulse 1.4s infinite; }
     #compass-dial { will-change: transform; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
     @supports (-webkit-touch-callout: none) {
       input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="search"], textarea, select {
@@ -318,7 +324,7 @@
         <span data-i18n="refreshAppBtn">Refresh / Update App</span>
       </button>
       <p id="app-version" class="text-center text-[11px] text-gray-400 dark:text-gray-500 py-1 select-all">
-        <span data-i18n="appVersionLabel">App version</span>: <span id="app-version-num">…</span>
+        <span data-i18n="appVersionLabel">App version</span>: <span id="app-version-num">v63</span>
       </p>
       <button onclick="openAudioStudioModal()" class="w-full flex items-center justify-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 px-3 rounded-lg text-sm font-medium transition">
         <i class="fas fa-volume-up"></i>
@@ -341,8 +347,8 @@
       <div class="flex items-center justify-between mb-1">
         <h2 class="text-3xl font-bold text-gray-800 dark:text-white" id="tasks-heading" data-i18n="myDay">My Day</h2>
         <div class="flex items-center gap-2">
-          <button type="button" id="task-search-btn" onclick="toggleTaskSearch()" class="w-8 h-8 rounded-full flex items-center justify-center bg-white dark:bg-gray-800 hover:bg-blue-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700 shadow-sm transition" data-i18n-aria-label="searchTasksPlaceholder">
-            <i class="fas fa-search text-xs"></i>
+          <button type="button" id="task-search-btn" onclick="toggleTaskSearch()" class="h-10 px-3.5 rounded-full flex items-center justify-center gap-1.5 bg-blue-50 dark:bg-blue-900/40 hover:bg-blue-100 dark:hover:bg-blue-800/60 text-blue-700 dark:text-blue-300 border-2 border-blue-200 dark:border-blue-700 shadow-sm transition" data-i18n-aria-label="searchTasksPlaceholder">
+            <i class="fas fa-search text-base"></i>
           </button>
           <button type="button" id="top-auth-pill" onclick="onTopAuthPillClick()" class="px-3 py-1.5 rounded-full text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition flex items-center gap-1.5">
             <i class="fas fa-user-check text-[11px]" id="top-auth-pill-icon"></i>
@@ -355,10 +361,10 @@
 
       <!-- Collapsible Task Search Bar (0px height until toggled) -->
       <div id="task-search-bar" class="hidden mb-3">
-        <div class="flex items-center bg-white dark:bg-gray-800 border-2 border-blue-300 dark:border-blue-700 rounded-xl px-3 py-2 shadow-sm">
-          <i class="fas fa-search text-blue-500 text-xs me-2.5"></i>
-          <input type="text" id="task-search-input" oninput="onTaskSearchInput(this.value)" data-i18n-placeholder="searchTasksPlaceholder" placeholder="Search tasks, steps, or notes..." class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-sm text-gray-800 dark:text-white">
-          <button type="button" onclick="clearTaskSearch(true)" class="text-gray-400 hover:text-red-500 transition px-1.5" data-i18n-aria-label="close">
+        <div class="flex items-center bg-white dark:bg-gray-800 border-2 border-blue-400 dark:border-blue-600 rounded-xl px-3.5 py-2.5 shadow-md">
+          <i class="fas fa-search text-blue-600 dark:text-blue-400 text-sm me-2.5"></i>
+          <input type="text" id="task-search-input" oninput="onTaskSearchInput(this.value)" onkeydown="if(event.key==='Escape'){clearTaskSearch(true);}" data-i18n-placeholder="searchTasksPlaceholder" placeholder="Search tasks, steps, or notes..." class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-sm text-gray-800 dark:text-white">
+          <button type="button" onclick="clearTaskSearch(true)" class="w-7 h-7 rounded-full flex items-center justify-center bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-300 hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-900/40 dark:hover:text-red-400 transition ms-1.5" data-i18n-aria-label="close">
             <i class="fas fa-times text-sm"></i>
           </button>
         </div>
@@ -405,27 +411,25 @@
 
       <!-- Add Task (Compact idle single-line; expands on focus/tap/type/mic, collapses on save) -->
       <div id="add-task-container" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 mb-3 p-2.5 hover:shadow-md transition">
-        <div class="flex items-center gap-2">
+        <div class="flex items-start gap-2">
           <div id="task-input-box" onclick="expandTaskComposer()" class="task-input-box flex-1 min-w-0 flex items-center rounded-xl px-3 py-1.5">
             <i class="fas fa-plus text-blue-500 me-2.5 text-sm flex-shrink-0"></i>
-            <input type="text" id="task-input" enterkeyhint="done" onfocus="expandTaskComposer()" onkeydown="addTask(event)" oninput="onTaskInputChanged(this.value)" data-i18n-placeholder="addTaskPlaceholder" placeholder="Add a task (Press Enter to save)" class="bg-transparent border-none focus:outline-none w-full text-base placeholder-gray-400 dark:placeholder-gray-500 text-gray-800 dark:text-white pe-2">
-            <button type="button" id="mic-btn" onclick="expandTaskComposer(); toggleVoiceInput()" title="Voice input" class="text-gray-400 hover:text-blue-500 dark:hover:text-blue-400 transition p-1 rounded-lg flex-shrink-0">
+            <textarea id="task-input" rows="1" enterkeyhint="done" onfocus="expandTaskComposer(); autoResizeTextarea(this)" onkeydown="addTask(event)" oninput="autoResizeTextarea(this); onTaskInputChanged(this.value)" data-i18n-placeholder="addTaskPlaceholder" placeholder="Add a task (Press Enter to save)" class="auto-task-textarea bg-transparent border-none focus:outline-none w-full text-base placeholder-gray-400 dark:placeholder-gray-500 text-gray-800 dark:text-white pe-2"></textarea>
+            <button type="button" id="mic-btn" onclick="expandTaskComposer(); toggleVoiceInput()" title="Voice input" class="text-gray-400 hover:text-blue-500 dark:hover:text-blue-400 transition w-8 h-8 flex items-center justify-center rounded-lg flex-shrink-0">
               <i class="fas fa-microphone text-base" id="mic-icon"></i>
             </button>
           </div>
-          <button type="button" onclick="saveCurrentTask()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded-xl text-sm transition flex-shrink-0 flex items-center shadow-sm">
+          <button type="button" onclick="saveCurrentTask()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2.5 rounded-xl text-sm transition flex-shrink-0 flex items-center shadow-sm">
             <span data-i18n="addBtn">Add</span>
           </button>
         </div>
 
-        <!-- Collapsible Composer Options Drawer (hidden until focus/type/mic) -->
         <div id="task-options-drawer" class="hidden pt-2.5 mt-2 border-t border-gray-100 dark:border-gray-700/80">
-          <!-- Live NLP Time Detector Badge (hidden by default) -->
           <div id="nl-badge" class="hidden mb-2 text-xs bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-300 px-2.5 py-1 rounded-lg flex items-center gap-1.5 font-medium">
             <i class="fas fa-clock"></i> <span id="nl-badge-text"></span>
           </div>
-          <!-- Task options row -->
           <div class="flex items-center gap-1.5 flex-wrap">
+            <input type="hidden" id="task-due-date">
             <button type="button" id="task-quick-today" onclick="setTaskQuickDate(0)" class="quick-date-chip flex items-center gap-1">
               <i class="fas fa-sun text-amber-500 text-[10px]"></i>
               <span data-i18n="todayBtn">Today</span>
@@ -434,17 +438,7 @@
               <i class="fas fa-calendar-plus text-[10px]"></i>
               <span data-i18n="tomorrow">Tomorrow</span>
             </button>
-            <div onclick="openDateTimePicker('task-due-date', event)" class="dt-picker-wrap dt-date-pill text-xs rounded-lg px-2 py-1 focus-within:ring-2 focus-within:ring-blue-400 gap-1" data-i18n-aria-label="dueDateLabel">
-              <i class="fas fa-calendar-day text-[10px] text-blue-600 dark:text-blue-400 pointer-events-none"></i>
-              <span class="text-[10px] font-bold text-blue-700 dark:text-blue-300 pointer-events-none" data-i18n="shortDateLbl">Date</span>
-              <input type="date" id="task-due-date" onchange="onManualTaskDateChange()" class="bg-transparent border-none focus:outline-none text-xs text-gray-800 dark:text-gray-100 p-0">
-            </div>
-            <div onclick="openDateTimePicker('task-due-time', event)" class="dt-picker-wrap dt-time-pill text-xs rounded-lg px-2 py-1 focus-within:ring-2 focus-within:ring-amber-400 gap-1" data-i18n-aria-label="dueTimeLabel">
-              <i class="fas fa-clock text-[10px] text-amber-600 dark:text-amber-400 pointer-events-none"></i>
-              <span class="text-[10px] font-bold text-amber-800 dark:text-amber-300 pointer-events-none" data-i18n="shortTimeLbl">Time</span>
-              <input type="time" id="task-due-time" onchange="onManualTaskTimeChange()" class="bg-transparent border-none focus:outline-none text-xs text-gray-800 dark:text-gray-100 p-0">
-            </div>
-            <select id="task-reminder" onchange="nlAutoApplied.reminder = false" class="text-xs bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1 text-gray-700 dark:text-gray-200 focus:outline-none focus:border-blue-500 cursor-pointer">
+            <select id="task-reminder" onchange="onTaskReminderChange()" class="text-xs bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1 text-gray-700 dark:text-gray-200 focus:outline-none focus:border-blue-500 cursor-pointer">
               <option value="" data-i18n="noReminder">No reminder</option>
               <option value="0" data-i18n="reminderAtTime">At time</option>
               <option value="5" data-i18n="rem5">5 min before</option>
@@ -455,6 +449,11 @@
               <option value="120" data-i18n="rem120">2 hours before</option>
               <option value="1440" data-i18n="rem1440">1 day before</option>
             </select>
+            <div id="task-time-wrap" onclick="openDateTimePicker('task-due-time', event)" class="hidden dt-picker-wrap dt-time-pill text-xs rounded-lg px-2 py-1 focus-within:ring-2 focus-within:ring-amber-400 gap-1" data-i18n-aria-label="dueTimeLabel">
+              <i class="fas fa-clock text-[10px] text-amber-600 dark:text-amber-400 pointer-events-none"></i>
+              <span class="text-[10px] font-bold text-amber-800 dark:text-amber-300 pointer-events-none" data-i18n="shortTimeLbl">Time</span>
+              <input type="time" id="task-due-time" onchange="onManualTaskTimeChange()" class="bg-transparent border-none focus:outline-none text-xs text-gray-800 dark:text-gray-100 p-0">
+            </div>
             <select id="task-category" class="text-xs bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1 text-gray-700 dark:text-gray-200 focus:outline-none focus:border-blue-500 cursor-pointer">
               <option value="" data-i18n="catNone">No category</option>
               <option value="deen" data-i18n="catDeen">Deen</option>
@@ -699,10 +698,6 @@
           <div class="text-center">
             <p id="planner-week-title" class="font-bold text-gray-800 dark:text-white"></p>
             <p id="planner-week-hijri" class="text-xs text-emerald-600 dark:text-emerald-400"></p>
-            <div class="flex items-center justify-center gap-1.5 mt-1">
-              <button type="button" id="planner-week-today-btn" onclick="goToPlannerToday()" class="quick-date-chip active" data-i18n="todayBtn">Today</button>
-              <button type="button" id="planner-week-tomorrow-btn" onclick="goToPlannerTomorrow()" class="quick-date-chip" data-i18n="tomorrow">Tomorrow</button>
-            </div>
           </div>
           <button type="button" onclick="shiftWeek(1)" class="w-9 h-9 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200"><i class="fas fa-chevron-right"></i></button>
         </div>
@@ -715,10 +710,6 @@
           <button type="button" onclick="goToPlannerYear(occYear-1)" class="w-9 h-9 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200"><i class="fas fa-chevron-left"></i></button>
           <div class="text-center">
             <p id="planner-year-title" class="font-bold text-gray-800 dark:text-white"></p>
-            <div class="flex items-center justify-center gap-1.5 mt-1">
-              <button type="button" id="planner-year-today-btn" onclick="goToPlannerToday()" class="quick-date-chip active" data-i18n="todayBtn">Today</button>
-              <button type="button" id="planner-year-tomorrow-btn" onclick="goToPlannerTomorrow()" class="quick-date-chip" data-i18n="tomorrow">Tomorrow</button>
-            </div>
           </div>
           <button type="button" onclick="goToPlannerYear(occYear+1)" class="w-9 h-9 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200"><i class="fas fa-chevron-right"></i></button>
         </div>
@@ -747,8 +738,6 @@
           <p id="occasions-hijri-title" class="text-xs text-emerald-600 dark:text-emerald-400"></p>
           <div class="flex items-center justify-center gap-1.5 mt-1.5 flex-wrap">
             <select id="planner-year-select" onchange="goToPlannerYear(this.value)" class="text-xs bg-gray-100 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1 text-gray-700 dark:text-gray-200 cursor-pointer"></select>
-            <button type="button" id="planner-today-btn" onclick="goToPlannerToday()" class="quick-date-chip active" data-i18n="todayBtn">Today</button>
-            <button type="button" id="planner-tomorrow-btn" onclick="goToPlannerTomorrow()" class="quick-date-chip" data-i18n="tomorrow">Tomorrow</button>
           </div>
         </div>
         <button type="button" onclick="shiftOccasionsMonth(1)" class="w-9 h-9 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200"><i class="fas fa-chevron-right"></i></button>
@@ -766,16 +755,6 @@
       <div class="relative w-full max-w-sm bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-xl border border-gray-200 dark:border-gray-700 max-h-[90vh] overflow-y-auto">
         <h3 class="text-lg font-bold text-gray-800 dark:text-white mb-4" id="plan-modal-title">Add Plan</h3>
         <input type="text" id="plan-title" data-i18n-placeholder="planTitlePlaceholder" placeholder="Plan title" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-sm mb-3 focus:outline-none focus:border-blue-500">
-        <div class="flex items-center gap-2 mb-2">
-          <button type="button" id="plan-quick-today" onclick="setPlanQuickDate(0)" class="quick-date-chip flex-1 flex items-center justify-center gap-1.5 py-1.5">
-            <i class="fas fa-sun text-amber-500 text-xs"></i>
-            <span data-i18n="todayBtn">Today</span>
-          </button>
-          <button type="button" id="plan-quick-tomorrow" onclick="setPlanQuickDate(1)" class="quick-date-chip flex-1 flex items-center justify-center gap-1.5 py-1.5">
-            <i class="fas fa-calendar-plus text-xs"></i>
-            <span data-i18n="tomorrow">Tomorrow</span>
-          </button>
-        </div>
         <div class="grid grid-cols-2 gap-2 mb-3">
           <div class="min-w-0">
             <label class="flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 mb-1">
@@ -838,8 +817,9 @@
     <div id="edit-task-modal" class="hidden fixed inset-0 bg-black/60 z-[90] flex items-center justify-center p-4">
       <div class="bg-white dark:bg-gray-800 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-gray-200 dark:border-gray-700 max-h-[90vh] overflow-y-auto">
         <h3 class="text-xl font-bold text-gray-800 dark:text-white mb-4" data-i18n="editTask">Edit Task</h3>
-        <input type="text" id="edit-task-text" enterkeyhint="done" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-base focus:outline-none focus:border-blue-500 mb-3">
-        <div class="flex items-center gap-2 mb-2">
+        <textarea id="edit-task-text" rows="1" oninput="autoResizeTextarea(this)" class="auto-task-textarea w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white text-base focus:outline-none focus:border-blue-500 mb-3"></textarea>
+        <input type="hidden" id="edit-task-date">
+        <div class="flex items-center gap-2 mb-3">
           <button type="button" id="edit-quick-today" onclick="setEditQuickDate(0)" class="quick-date-chip flex-1 flex items-center justify-center gap-1.5 py-1.5">
             <i class="fas fa-sun text-amber-500 text-xs"></i>
             <span data-i18n="todayBtn">Today</span>
@@ -849,26 +829,21 @@
             <span data-i18n="tomorrow">Tomorrow</span>
           </button>
         </div>
-        <div class="grid grid-cols-2 gap-3 mb-3">
-          <div class="min-w-0">
-            <label class="flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 mb-1">
-              <i class="fas fa-calendar-day text-[11px]"></i>
-              <span data-i18n="dueDateLabel">Due Date</span>
-            </label>
-            <div onclick="openDateTimePicker('edit-task-date', event)" class="dt-picker-wrap dt-date-pill w-full px-2.5 py-2 rounded-xl text-sm justify-between gap-1">
-              <input type="date" id="edit-task-date" onchange="updateEditQuickDateChips()" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-xs sm:text-sm text-gray-800 dark:text-white p-0">
-              <i class="fas fa-calendar-day text-[11px] text-blue-500 dark:text-blue-400 pointer-events-none flex-shrink-0"></i>
-            </div>
-          </div>
-          <div class="min-w-0">
-            <label class="flex items-center gap-1 text-xs font-semibold text-amber-600 dark:text-amber-400 mb-1">
-              <i class="fas fa-clock text-[11px]"></i>
-              <span data-i18n="dueTimeLabel">Due Time</span>
-            </label>
-            <div onclick="openDateTimePicker('edit-task-time', event)" class="dt-picker-wrap dt-time-pill w-full px-2.5 py-2 rounded-xl text-sm justify-between gap-1">
-              <input type="time" id="edit-task-time" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-xs sm:text-sm text-gray-800 dark:text-white p-0">
-              <i class="fas fa-clock text-[11px] text-amber-500 dark:text-amber-400 pointer-events-none flex-shrink-0"></i>
-            </div>
+        <div class="flex items-center gap-2 mb-3">
+          <select id="edit-task-reminder" onchange="onEditReminderChange()" class="flex-1 px-2.5 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-xs sm:text-sm text-gray-800 dark:text-white focus:outline-none focus:border-blue-500 cursor-pointer">
+            <option value="" data-i18n="noReminder">No reminder</option>
+            <option value="0" data-i18n="reminderAtTime">At time</option>
+            <option value="5" data-i18n="rem5">5 min before</option>
+            <option value="10" data-i18n="rem10">10 min before</option>
+            <option value="15" data-i18n="rem15">15 min before</option>
+            <option value="30" data-i18n="rem30">30 min before</option>
+            <option value="60" data-i18n="rem60">1 hour before</option>
+            <option value="120" data-i18n="rem120">2 hours before</option>
+            <option value="1440" data-i18n="rem1440">1 day before</option>
+          </select>
+          <div id="edit-time-wrap" onclick="openDateTimePicker('edit-task-time', event)" class="hidden dt-picker-wrap dt-time-pill flex-1 px-2.5 py-2 rounded-xl text-sm justify-between gap-1">
+            <input type="time" id="edit-task-time" onchange="onEditTimeChange()" class="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-xs sm:text-sm text-gray-800 dark:text-white p-0">
+            <i class="fas fa-clock text-[11px] text-amber-500 dark:text-amber-400 pointer-events-none flex-shrink-0"></i>
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3 mb-3">
@@ -1420,6 +1395,8 @@
 
   <!-- ==================== JAVASCRIPT ==================== -->
   <script>
+    const APP_VERSION = 'v63';
+    window.ABDO_APP_VERSION = APP_VERSION;
     // ===== i18n =====
     const i18n = {
       en: {
@@ -2016,7 +1993,7 @@
           try { localStorage.setItem(k, String(payload.data[k])); } catch (e) {}
         });
         showToast(i18n[currentLang].restoreDone || '✅ Backup restored. Reloading…', 'success');
-        setTimeout(() => { window.location.href = window.location.pathname + '?v=62&t=' + Date.now(); }, 900);
+        setTimeout(() => { window.location.href = window.location.pathname + '?v=63&t=' + Date.now(); }, 900);
       };
       reader.onerror = () => showToast('❌ ' + (i18n[currentLang].restoreInvalid || 'That file is not an ABDO backup.'), 'error');
       reader.readAsText(file);
@@ -2261,6 +2238,11 @@
     }
 
     function renderActiveSmartList() {
+      if (isTaskSearchActive) {
+        renderFocusedSearchResults();
+        updateTabBadges();
+        return;
+      }
       switch(activeSmartList) {
         case 'today': renderTodayView(); break;
         case 'upcoming': renderUpcomingView(); break;
@@ -2273,6 +2255,40 @@
       updateStats();
     }
 
+    let isTaskSearchActive = false;
+    function autoResizeTextarea(el) {
+      if (!el) return;
+      el.style.height = 'auto';
+      el.style.height = Math.min(Math.max(el.scrollHeight, 24), 180) + 'px';
+    }
+    function taskMatchesSearchOnly(t) {
+      if (!t || t.status === 'cancelled') return false;
+      if (!taskSearchQuery) return !t.done;
+      const catMeta = t.category && TASK_CATEGORY_META[t.category];
+      const catEn = catMeta ? (i18n.en[catMeta.key] || '') : '';
+      const catAr = catMeta ? (i18n.ar[catMeta.key] || '') : '';
+      const stepsTxt = Array.isArray(t.subtasks) ? t.subtasks.map(s => s && s.text ? s.text : '').join(' ') : '';
+      const hay = [t.text || '', t.note || '', t.category || '', catEn, catAr, stepsTxt].join(' ').toLowerCase();
+      return hay.includes(taskSearchQuery);
+    }
+    function renderFocusedSearchResults() {
+      const list = document.getElementById('task-list');
+      if (!list) return;
+      const oldB = document.getElementById('today-occ-banner');
+      if (oldB) oldB.remove();
+      const matched = tasks.filter(taskMatchesSearchOnly);
+      if (matched.length === 0) {
+        list.innerHTML = `<div class="text-center py-12"><i class="fas fa-search text-4xl text-gray-300 dark:text-gray-600 mb-3"></i><p class="text-gray-500 dark:text-gray-400 text-base font-medium">${i18n[currentLang].noSearchResults}</p></div>`;
+        return;
+      }
+      list.innerHTML = matched.map(t => renderTaskRow(t)).join('');
+    }
+    function syncSearchClutterVisibility(searchOpen) {
+      ['smart-list-tabs', 'task-cat-tabs', 'add-task-container', 'task-stats'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('hidden', !!searchOpen);
+      });
+    }
     function taskMatchesFilters(t) {
       if (!t) return false;
       if (activeTaskCategory && (t.category || '') !== activeTaskCategory) return false;
@@ -2292,10 +2308,15 @@
       const inp = document.getElementById('task-search-input');
       if (!bar) return;
       const opening = bar.classList.contains('hidden');
+      isTaskSearchActive = opening;
       bar.classList.toggle('hidden', !opening);
-      if (btn) btn.classList.toggle('ring-2', opening);
-      if (btn) btn.classList.toggle('ring-blue-500', opening);
+      syncSearchClutterVisibility(opening);
+      if (btn) {
+        btn.classList.toggle('ring-2', opening);
+        btn.classList.toggle('ring-blue-500', opening);
+      }
       if (opening) {
+        renderActiveSmartList();
         if (inp) setTimeout(() => inp.focus(), 30);
       } else {
         clearTaskSearch(true);
@@ -2311,9 +2332,11 @@
       const inp = document.getElementById('task-search-input');
       taskSearchQuery = '';
       if (inp) inp.value = '';
-      if (closeBar && bar) {
-        bar.classList.add('hidden');
+      if (closeBar) {
+        isTaskSearchActive = false;
+        if (bar) bar.classList.add('hidden');
         if (btn) btn.classList.remove('ring-2', 'ring-blue-500');
+        syncSearchClutterVisibility(false);
       } else if (inp) {
         inp.focus();
       }
@@ -2632,10 +2655,13 @@
       document.querySelectorAll('.wkday').forEach((btn, i) => { btn.classList.toggle('active', pendingRecurrence.weekdays.includes(i)); });
     }
     function clearTaskInputs() {
-      document.getElementById('task-input').value = '';
+      stopVoiceRecording();
+      const inp = document.getElementById('task-input');
+      if (inp) { inp.value = ''; inp.style.height = ''; }
       document.getElementById('task-due-date').value = '';
       document.getElementById('task-due-time').value = '';
       document.getElementById('task-reminder').value = '';
+      syncTaskTimeVisibility();
       const catSel = document.getElementById('task-category');
       if (catSel) catSel.value = activeTaskCategory || '';
       const noteEl = document.getElementById('task-note-input');
@@ -2659,66 +2685,100 @@
     // ===== VOICE INPUT =====
     let recognition = null;
     let isRecording = false;
+    let voiceUserStopped = true;
+    let voiceBaseText = '';
+    let voiceSessionFinal = '';
+    function setVoiceRecordingUI(active) {
+      isRecording = !!active;
+      const micBtn = document.getElementById('mic-btn');
+      const micIc = document.getElementById('mic-icon');
+      if (micBtn) micBtn.classList.toggle('mic-stop-active', isRecording);
+      if (micIc) micIc.className = isRecording ? 'fas fa-stop text-xs' : 'fas fa-microphone text-base';
+    }
+    function stopVoiceRecording() {
+      voiceUserStopped = true;
+      if (isRecording && recognition) {
+        try { recognition.stop(); } catch (e) {}
+      }
+      setVoiceRecordingUI(false);
+    }
     function initVoiceInput() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) { const mb = document.getElementById('mic-btn'); if (mb) mb.style.display='none'; return; }
       recognition = new SR();
-      recognition.continuous = false;
       recognition.continuous = true;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
       recognition.onresult = function(ev) {
         const inp = document.getElementById('task-input');
-        let final = '';
+        if (!inp) return;
+        let interim = '';
         for (let i = ev.resultIndex; i < ev.results.length; i++) {
-          const t = ev.results[i][0].transcript;
-          if (ev.results[i].isFinal) final += t;
-          else {
-            inp.value = t;
-            onTaskInputChanged(t);
+          const seg = (ev.results[i][0] && ev.results[i][0].transcript) || '';
+          if (ev.results[i].isFinal) {
+            voiceSessionFinal = [voiceSessionFinal.trim(), seg.trim()].filter(Boolean).join(' ');
+          } else {
+            interim += seg;
           }
         }
-        if (final) {
-          inp.value = final.trim();
-          onTaskInputChanged(final.trim());
-        }
+        const combined = [voiceBaseText, voiceSessionFinal.trim(), interim.trim()].filter(Boolean).join(' ');
+        inp.value = combined;
+        autoResizeTextarea(inp);
+        onTaskInputChanged(combined);
       };
       recognition.onerror = function(ev) {
-        isRecording = false;
-        const micIc = document.getElementById('mic-icon');
-        if (micIc) micIc.className = 'fas fa-microphone text-base';
+        if (ev.error === 'no-speech' && isRecording && !voiceUserStopped && navigator.onLine) {
+          return;
+        }
+        voiceUserStopped = true;
+        setVoiceRecordingUI(false);
         if (!navigator.onLine || ev.error === 'network' || ev.error === 'service-not-allowed') {
           showToast(i18n[currentLang].voiceOffline, 'error');
         } else if (ev.error === 'not-allowed') {
           showToast('🎤 '+i18n[currentLang].voiceError, 'error');
-        } else if (ev.error === 'no-speech') {
-          showToast('🎤 '+i18n[currentLang].voiceNoSpeech, 'info');
         }
       };
       recognition.onend = function() {
-        isRecording = false;
-        const micIc = document.getElementById('mic-icon');
-        if (micIc) micIc.className = 'fas fa-microphone text-base';
+        const inp = document.getElementById('task-input');
+        if (inp && inp.value.trim()) {
+          voiceBaseText = inp.value.trim();
+        } else {
+          voiceBaseText = [voiceBaseText, voiceSessionFinal.trim()].filter(Boolean).join(' ');
+        }
+        voiceSessionFinal = '';
+        if (isRecording && !voiceUserStopped && navigator.onLine) {
+          recognition.lang = currentLang === 'ar' ? 'ar-EG' : 'en-US';
+          setTimeout(() => {
+            if (!isRecording || voiceUserStopped || !navigator.onLine) return;
+            try { recognition.start(); } catch (e) { setVoiceRecordingUI(false); }
+          }, 120);
+          return;
+        }
+        setVoiceRecordingUI(false);
       };
     }
     function toggleVoiceInput() {
       if (!navigator.onLine) {
-        if (isRecording && recognition) { try { recognition.stop(); } catch (e) {} }
-        isRecording = false;
-        const micIc = document.getElementById('mic-icon');
-        if (micIc) micIc.className = 'fas fa-microphone text-base';
+        stopVoiceRecording();
         showToast(i18n[currentLang].voiceOffline, 'error');
         return;
       }
       if (!recognition) { showToast('🎤 '+i18n[currentLang].voiceNotSupported, 'error'); return; }
-      if (isRecording) { recognition.stop(); return; }
-      recognition.lang = currentLang === 'ar' ? 'ar-SA' : 'en-US';
+      if (isRecording) {
+        stopVoiceRecording();
+        return;
+      }
+      const inp = document.getElementById('task-input');
+      voiceBaseText = inp ? inp.value.trim() : '';
+      voiceSessionFinal = '';
+      voiceUserStopped = false;
+      recognition.lang = currentLang === 'ar' ? 'ar-EG' : 'en-US';
       try {
         recognition.start();
-        isRecording = true;
-        document.getElementById('mic-icon').className = 'fas fa-microphone text-base text-red-500';
+        setVoiceRecordingUI(true);
         showToast('🎤 '+i18n[currentLang].voiceListening, 'info');
       } catch(e) {
+        setVoiceRecordingUI(false);
         if (!navigator.onLine) showToast(i18n[currentLang].voiceOffline, 'error');
       }
     }
@@ -2739,6 +2799,8 @@
             localStorage.setItem('alfaz_azan_manual', '1');
             localStorage.setItem('alfaz_azan_sound', String(azSel.value));
           } catch (e) {}
+          primeAzanPlayerSrc();
+          try { if (window.__abdoPush && window.__abdoPush.scheduleSync) window.__abdoPush.scheduleSync('azan'); } catch (e) {}
         });
       } catch (e) {}
       applyLanguage(currentLang);
@@ -2747,9 +2809,17 @@
       initClock();
       loadDarkMode();
       updateNotifButton();
+      const verEl = document.getElementById('app-version-num');
+      if (verEl && (!verEl.textContent || verEl.textContent === '…' || verEl.textContent.startsWith('v?'))) {
+        verEl.textContent = APP_VERSION;
+      }
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
           try { if (navigator.onLine) reg.update(); } catch (e) {}
+          const onSwReady = () => { try { if (typeof window.__abdoRefreshVersion === 'function') window.__abdoRefreshVersion(); } catch (e) {} };
+          if (reg.installing) reg.installing.addEventListener('statechange', onSwReady);
+          if (reg.waiting) reg.waiting.addEventListener('statechange', onSwReady);
+          onSwReady();
         }).catch(() => {});
       }
       showApp();
@@ -2771,7 +2841,7 @@
 
     function checkForAppUpdate() {
       showToast(i18n[currentLang].checkingUpdateToast || '🔄 Checking for updates & reloading...', 'info');
-      const go = () => { window.location.href = window.location.pathname + '?v=62&t=' + Date.now(); };
+      const go = () => { window.location.href = window.location.pathname + '?v=63&t=' + Date.now(); };
       const wipe = (typeof caches !== 'undefined')
         ? caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k)))).catch(() => {})
         : Promise.resolve();
@@ -2902,14 +2972,30 @@
     }
 
     let globalAudioCtx = null;
+    let audioCtxBufferUnlocked = false;
+    const SILENT_WAV_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+    function unlockAudioContextBuffer(ctx) {
+      if (!ctx || audioCtxBufferUnlocked) return;
+      try {
+        const buf = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(ctx.destination);
+        src.start(0);
+        if (ctx.state === 'running') audioCtxBufferUnlocked = true;
+      } catch (e) {}
+    }
 
     function getUnlockedAudioCtx() {
       try {
         if (!globalAudioCtx) {
-          globalAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          globalAudioCtx = new AC();
         }
-        if (globalAudioCtx.state === 'suspended') {
-          globalAudioCtx.resume();
+        if (globalAudioCtx.state === 'suspended' || globalAudioCtx.state === 'interrupted') {
+          globalAudioCtx.resume().catch(() => {});
         }
         return globalAudioCtx;
       } catch(e) {
@@ -3015,7 +3101,23 @@
     }
 
     // ===== NOTIFICATIONS =====
+    function isStandalonePWA() {
+      try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; }
+    }
     function requestNotificationPermission() {
+      unlockMobileAudio();
+      if (isIOSDevice && !isStandalonePWA()) {
+        showToast('📲 ' + (i18n[currentLang].installIOSHint || 'On iPhone/iPad: tap Share ⬆️ then "Add to Home Screen"'), 'info');
+        return;
+      }
+      if (window.__abdoPush && typeof window.__abdoPush.requestAndEnable === 'function') {
+        window.__abdoPush.requestAndEnable().then(() => {
+          updateNotifButton();
+        }).catch(() => {
+          updateNotifButton();
+        });
+        return;
+      }
       if ('Notification' in window) {
         Notification.requestPermission().then(p => {
           updateNotifButton();
@@ -3023,12 +3125,15 @@
             showToast('✅ Notifications enabled!', 'success');
             try { if (window.__abdoPush && window.__abdoPush.scheduleSync) window.__abdoPush.scheduleSync('permission'); } catch (e) {}
           }
-        });
+        }).catch(() => {});
       } else { showToast('❌ Notifications not supported', 'error'); }
     }
     function updateNotifButton() {
       const btn = document.getElementById('notif-btn');
-      if ('Notification' in window && Notification.permission === 'granted') {
+      if (!btn) return;
+      const permGranted = ('Notification' in window && Notification.permission === 'granted');
+      const pushSubscribed = !window.__abdoPush || window.__abdoPush.state() === 'on';
+      if (permGranted && pushSubscribed) {
         btn.innerHTML = `<i class="fas fa-check-circle"></i> <span>${i18n[currentLang].notifEnabled}</span>`;
         btn.className = 'w-full flex items-center justify-center space-x-2 bg-gray-400 text-white py-2.5 px-3 rounded-lg text-sm font-medium cursor-default';
         btn.disabled = true;
@@ -3297,6 +3402,27 @@
       nlAutoApplied.date = false;
       updateTaskQuickDateChips();
     }
+    function syncTaskTimeVisibility() {
+      const remEl = document.getElementById('task-reminder');
+      const wrap = document.getElementById('task-time-wrap');
+      const hasRem = !!(remEl && remEl.value !== '');
+      if (wrap) wrap.classList.toggle('hidden', !hasRem);
+    }
+    function onTaskReminderChange() {
+      nlAutoApplied.reminder = false;
+      const remEl = document.getElementById('task-reminder');
+      const timeEl = document.getElementById('task-due-time');
+      const dateEl = document.getElementById('task-due-date');
+      syncTaskTimeVisibility();
+      if (remEl && remEl.value !== '') {
+        if (dateEl && !dateEl.value) {
+          dateEl.value = getTodayString();
+          updateTaskQuickDateChips();
+        }
+      } else if (timeEl && !nlAutoApplied.time) {
+        timeEl.value = '';
+      }
+    }
     function onManualTaskDateChange() {
       nlAutoApplied.date = false;
       updateTaskQuickDateChips();
@@ -3310,6 +3436,34 @@
         updateTaskQuickDateChips();
       }
     }
+    function syncEditTimeVisibility() {
+      const remEl = document.getElementById('edit-task-reminder');
+      const wrap = document.getElementById('edit-time-wrap');
+      const hasRem = !!(remEl && remEl.value !== '');
+      if (wrap) wrap.classList.toggle('hidden', !hasRem);
+    }
+    function onEditReminderChange() {
+      const remEl = document.getElementById('edit-task-reminder');
+      const timeEl = document.getElementById('edit-task-time');
+      const dateEl = document.getElementById('edit-task-date');
+      syncEditTimeVisibility();
+      if (remEl && remEl.value !== '') {
+        if (dateEl && !dateEl.value) {
+          dateEl.value = getTodayString();
+          updateEditQuickDateChips();
+        }
+      } else if (timeEl) {
+        timeEl.value = '';
+      }
+    }
+    function onEditTimeChange() {
+      const dEl = document.getElementById('edit-task-date');
+      const tEl = document.getElementById('edit-task-time');
+      if (tEl && tEl.value && dEl && !dEl.value) {
+        dEl.value = getTodayString();
+        updateEditQuickDateChips();
+      }
+    }
     function updateEditQuickDateChips() {
       const dEl = document.getElementById('edit-task-date');
       const val = (dEl && dEl.value) || '';
@@ -3321,7 +3475,8 @@
     function setEditQuickDate(offsetDays) {
       const dEl = document.getElementById('edit-task-date');
       if (!dEl) return;
-      dEl.value = offsetDays === 1 ? getTomorrowString() : getTodayString();
+      const target = offsetDays === 1 ? getTomorrowString() : getTodayString();
+      dEl.value = (dEl.value === target) ? '' : target;
       updateEditQuickDateChips();
     }
 
@@ -3335,6 +3490,7 @@
         if (nlAutoApplied.date && dateEl) { dateEl.value = ''; nlAutoApplied.date = false; }
         if (nlAutoApplied.time && timeEl) { timeEl.value = ''; nlAutoApplied.time = false; }
         if (nlAutoApplied.reminder && remEl) { remEl.value = ''; nlAutoApplied.reminder = false; }
+        syncTaskTimeVisibility();
         updateTaskQuickDateChips();
         if (badge) badge.classList.add('hidden');
         return;
@@ -3371,6 +3527,7 @@
         if (!parsed.date && nlAutoApplied.date && dateEl) { dateEl.value = ''; nlAutoApplied.date = false; }
       }
 
+      syncTaskTimeVisibility();
       updateTaskQuickDateChips();
 
       if (parsed.date || parsed.time) {
@@ -3388,6 +3545,7 @@
     }
 
     function saveCurrentTask() {
+      stopVoiceRecording();
       const inp = document.getElementById('task-input');
       if (!inp || !inp.value.trim()) return;
       let dueDate = document.getElementById('task-due-date').value || null;
@@ -3452,7 +3610,7 @@
     }
 
     function addTask(e) {
-      if (e.key === 'Enter') {
+      if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
         saveCurrentTask();
       }
@@ -3510,9 +3668,14 @@
       editingTaskIndex = idx;
       const t = tasks[idx];
       if (!t) return;
-      document.getElementById('edit-task-text').value = t.text || '';
+      const editTxtEl = document.getElementById('edit-task-text');
+      if (editTxtEl) editTxtEl.value = t.text || '';
       document.getElementById('edit-task-date').value = t.due_date || '';
       document.getElementById('edit-task-time').value = t.due_time || '';
+      const remEl = document.getElementById('edit-task-reminder');
+      const hasRem = t.reminder_minutes !== null && t.reminder_minutes !== undefined;
+      if (remEl) remEl.value = hasRem ? String(t.reminder_minutes) : '';
+      syncEditTimeVisibility();
       const catEl = document.getElementById('edit-task-category');
       if (catEl) catEl.value = t.category || '';
       const noteEl = document.getElementById('edit-task-note');
@@ -3526,6 +3689,7 @@
       const mod = document.getElementById('edit-task-modal');
       if (mod) {
         mod.classList.remove('hidden');
+        if (editTxtEl) requestAnimationFrame(() => autoResizeTextarea(editTxtEl));
         pushMobileHistoryState('edit-task-modal');
       }
     }
@@ -3546,22 +3710,36 @@
     function saveEditedTask() {
       if (editingTaskIndex < 0 || !tasks[editingTaskIndex]) return;
       const t = tasks[editingTaskIndex];
-      const newText = document.getElementById('edit-task-text').value.trim();
+      let newText = document.getElementById('edit-task-text').value.trim();
       if (!newText) { showToast('⚠️ Task text required', 'error'); return; }
       const newStepEl = document.getElementById('edit-new-step-input');
       if (newStepEl && newStepEl.value.trim()) {
         editSubtasks.push({ id: newLocalId('st'), text: newStepEl.value.trim(), done: false });
         newStepEl.value = '';
       }
-      const nextDate = document.getElementById('edit-task-date').value || null;
-      const nextTime = document.getElementById('edit-task-time').value || null;
-      if (nextDate !== t.due_date || nextTime !== t.due_time) {
+      const remEl = document.getElementById('edit-task-reminder');
+      let remVal = remEl ? remEl.value : '';
+      let nextDate = document.getElementById('edit-task-date').value || null;
+      let nextTime = remVal !== '' ? (document.getElementById('edit-task-time').value || null) : null;
+      const parsed = parseNaturalLanguageDate(newText);
+      if (parsed.cleanText && (parsed.date || parsed.time)) {
+        if (!nextDate && parsed.date) nextDate = parsed.date;
+        if (!nextTime && parsed.time) {
+          nextTime = parsed.time;
+          if (remVal === '') remVal = '0';
+        }
+        newText = parsed.cleanText || newText;
+      }
+      if (nextTime && !nextDate) nextDate = getTodayString();
+      const nextRem = remVal !== '' ? parseInt(remVal, 10) : null;
+      if (nextDate !== t.due_date || nextTime !== t.due_time || nextRem !== t.reminder_minutes) {
         t.reminder_fired = false;
         t.snooze_until = null;
       }
       t.text = newText;
       t.due_date = nextDate;
       t.due_time = nextTime;
+      t.reminder_minutes = nextRem;
       t.priority = editPriority;
       const catEl = document.getElementById('edit-task-category');
       t.category = (catEl && catEl.value) ? catEl.value : null;
@@ -3759,14 +3937,33 @@
     // The cache is keyed by date, so without this the app would keep showing the times of wherever
     // the user was this morning even after a 4-hour flight - offline included. The zone check is the
     // cheap test (it catches a device-clock/DST change); the distance check catches the rest.
+    function getDeviceTimezone() {
+      try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; }
+    }
+    function getPrayerCalcMethod() {
+      try {
+        const m = parseInt(localStorage.getItem('alfaz_calc_method') || '5', 10);
+        return (m >= 0 && m <= 24) ? m : 5;
+      } catch (e) { return 5; }
+    }
+    function setPrayerCalcMethod(methodId) {
+      const m = parseInt(methodId, 10);
+      if (isNaN(m)) return;
+      try { localStorage.setItem('alfaz_calc_method', String(m)); } catch (e) {}
+      if (lastGeoFix && typeof lastGeoFix.lat === 'number') {
+        fetchPrayerTimes(lastGeoFix.lat, lastGeoFix.lng, { skipCache: true });
+      }
+      try { if (window.__abdoPush && window.__abdoPush.scheduleSync) window.__abdoPush.scheduleSync('method'); } catch (e) {}
+    }
     function shouldRefetchPrayerTimes(lat, lng) {
       let last = null;
       try { last = JSON.parse(localStorage.getItem('alfaz_prayer_fetch_at') || 'null'); } catch (e) {}
       if (!last || typeof last.lat !== 'number' || typeof last.lng !== 'number') return true;
       const km = Math.round(haversineKm(last.lat, last.lng, lat, lng));
       if (km > 25) return true;
-      const deviceZone = (prayerSourceZone && last.deviceZone) ? last.deviceZone : null;
-      if (deviceZone && deviceZone !== prayerSourceZone) return true;
+      const curTz = getDeviceTimezone();
+      if (curTz && last.clientTz && last.clientTz !== curTz) return true;
+      if (last.method && Number(last.method) !== getPrayerCalcMethod()) return true;
       return false;
     }
     function haversineKm(lat1, lng1, lat2, lng2) {
@@ -3778,7 +3975,8 @@
     function rememberPrayerFetch(lat, lng) {
       try {
         localStorage.setItem('alfaz_prayer_fetch_at', JSON.stringify({
-          lat: lat, lng: lng, at: Date.now(), deviceZone: prayerSourceZone
+          lat: lat, lng: lng, at: Date.now(), deviceZone: prayerSourceZone,
+          clientTz: getDeviceTimezone(), method: getPrayerCalcMethod()
         }));
       } catch (e) {}
     }
@@ -3787,20 +3985,24 @@
       lastGeoFix = { lat: lat, lng: lng };
       const moved = shouldRefetchPrayerTimes(lat, lng);
       fetchPrayerTimes(lat, lng, { skipCache: moved, lat: lat, lng: lng });
+      if (moved) {
+        try { if (window.__abdoPush && window.__abdoPush.scheduleSync) window.__abdoPush.scheduleSync('location'); } catch (e) {}
+      }
     }
 
     function fetchPrayerTimes(lat, lng, opts) {
       const o = opts || {};
+      const method = getPrayerCalcMethod();
       const d = new Date(), dd = d.getDate().toString().padStart(2,'0'), mm = (d.getMonth()+1).toString().padStart(2,'0'), yyyy = d.getFullYear(), ds = `${dd}-${mm}-${yyyy}`;
       const cacheKey = `alfatore_prayers_${ds}`;
       const cached = o.skipCache ? null : cacheGetSync(cacheKey);
       if (cached) {
         try { prayerTimesFromCache(JSON.parse(cached), ds); } catch(e) { prayerTimings = {}; }
         renderPrayerCards(); updateNextPrayer();
-        try { if (window.__abdoPush && window.__abdoPush.scheduleSync) window.__abdoPush.scheduleSync('prayers-cache'); } catch (e) {}
+        try { if (window.__abdoPush && window.__abdoPush.scheduleSync) window.__abdoPush.scheduleSync('prayers'); } catch (e) {}
       }
       if (!navigator.onLine) return;
-      fetch(`https://api.aladhan.com/v1/timings/${ds}?latitude=${lat}&longitude=${lng}&method=5`)
+      fetch(`https://api.aladhan.com/v1/timings/${ds}?latitude=${lat}&longitude=${lng}&method=${method}`)
         .then(r => r.json()).then(data => {
           const stored = prayerTimesToStore(data, ds);
           prayerSourceZone = stored.timezone;
@@ -3910,7 +4112,8 @@
 
     function playReminderAlarm() {
       try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const ctx = getUnlockedAudioCtx();
+        if (!ctx) return;
         const beep = (freq, start, dur, vol) => {
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
@@ -4074,6 +4277,13 @@
         return;
       }
       restoreQuranAudioAfterReturn();
+      if (globalAudioCtx && (globalAudioCtx.state === 'suspended' || globalAudioCtx.state === 'interrupted')) {
+        audioCtxBufferUnlocked = false;
+        bindAudioUnlockListeners();
+      }
+      if (lastGeoFix && shouldRefetchPrayerTimes(lastGeoFix.lat, lastGeoFix.lng)) {
+        onLocationFix(lastGeoFix.lat, lastGeoFix.lng);
+      }
       const nowMs = Date.now();
       if (nowMs - lastResumeSync >= 5000) {
         lastResumeSync = nowMs;
@@ -4116,37 +4326,87 @@
     }, 60000);
 
     let audioUnlocked = false;
+    let readerAudioUnlocked = false;
+
+    function getSelectedAzanSrc() {
+      const idx = parseInt((document.getElementById('azan-select') && document.getElementById('azan-select').value) || localStorage.getItem('alfaz_azan_sound') || '0', 10) || 0;
+      return azanSources[idx] || azanSources[0];
+    }
+
+    function primeAzanPlayerSrc() {
+      try {
+        const azPlayer = document.getElementById('azan-player');
+        if (!azPlayer || !azPlayer.paused) return;
+        const src = getSelectedAzanSrc();
+        if (azPlayer.getAttribute('data-primed-src') === src) return;
+        azPlayer.preload = 'auto';
+        azPlayer.src = src;
+        azPlayer.setAttribute('data-primed-src', src);
+        azPlayer.load();
+      } catch (e) {}
+    }
+
+    function unbindAudioUnlockListeners() {
+      document.removeEventListener('touchstart', unlockMobileAudio);
+      document.removeEventListener('touchend', unlockMobileAudio);
+      document.removeEventListener('pointerdown', unlockMobileAudio);
+      document.removeEventListener('click', unlockMobileAudio);
+      document.removeEventListener('keydown', unlockMobileAudio);
+    }
+
+    function bindAudioUnlockListeners() {
+      document.addEventListener('touchstart', unlockMobileAudio, { passive: true });
+      document.addEventListener('touchend', unlockMobileAudio, { passive: true });
+      document.addEventListener('pointerdown', unlockMobileAudio, { passive: true });
+      document.addEventListener('click', unlockMobileAudio, { passive: true });
+      document.addEventListener('keydown', unlockMobileAudio, { passive: true });
+    }
 
     function unlockMobileAudio() {
       const ctx = getUnlockedAudioCtx();
-      if (audioUnlocked && ctx && ctx.state === 'running') {
-        document.removeEventListener('touchend', unlockMobileAudio);
-        document.removeEventListener('click', unlockMobileAudio);
+      if (ctx) unlockAudioContextBuffer(ctx);
+      if (audioUnlocked && (!ctx || ctx.state === 'running')) {
+        unbindAudioUnlockListeners();
         return;
       }
       try {
         const azPlayer = document.getElementById('azan-player');
-        if (azPlayer && !audioUnlocked) {
+        if (azPlayer && !audioUnlocked && azPlayer.paused) {
           azPlayer.muted = true;
-          azPlayer.play().then(() => {
-            azPlayer.pause();
-            azPlayer.muted = false;
-            azPlayer.volume = 1;
-            audioUnlocked = true;
-            if (!ctx || ctx.state === 'running') {
-              document.removeEventListener('touchend', unlockMobileAudio);
-              document.removeEventListener('click', unlockMobileAudio);
-            }
-          }).catch(() => { azPlayer.muted = false; });
+          azPlayer.src = SILENT_WAV_URI;
+          azPlayer.removeAttribute('data-primed-src');
+          const p = azPlayer.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => {
+              azPlayer.pause();
+              azPlayer.muted = false;
+              azPlayer.volume = 1.0;
+              audioUnlocked = true;
+              primeAzanPlayerSrc();
+              if (!ctx || ctx.state === 'running') unbindAudioUnlockListeners();
+            }).catch(() => {
+              azPlayer.muted = false;
+              primeAzanPlayerSrc();
+            });
+          }
         }
         const sPlayer = document.getElementById('sound-reader-player');
-        if (sPlayer && !audioUnlocked) {
+        if (sPlayer && !readerAudioUnlocked && sPlayer.paused && !sPlayer.getAttribute('src')) {
           sPlayer.muted = true;
-          sPlayer.play().then(() => {
-            sPlayer.pause();
-            sPlayer.muted = false;
-            sPlayer.volume = 1;
-          }).catch(() => { sPlayer.muted = false; });
+          sPlayer.src = SILENT_WAV_URI;
+          const sp = sPlayer.play();
+          if (sp && typeof sp.then === 'function') {
+            sp.then(() => {
+              sPlayer.pause();
+              sPlayer.removeAttribute('src');
+              sPlayer.muted = false;
+              sPlayer.volume = 1.0;
+              readerAudioUnlocked = true;
+            }).catch(() => {
+              sPlayer.removeAttribute('src');
+              sPlayer.muted = false;
+            });
+          }
         }
       } catch(e) {}
     }
@@ -4207,8 +4467,7 @@
       }
     }
 
-    document.addEventListener('touchend', unlockMobileAudio, { passive: true });
-    document.addEventListener('click', unlockMobileAudio);
+    bindAudioUnlockListeners();
 
     function prayerTimeHHMM(raw) {
       if (!raw) return '';
@@ -4266,24 +4525,31 @@
     function startAzanAudio() {
       const azPlayer = document.getElementById('azan-player');
       if (!azPlayer) return;
-      const src = azanSources[document.getElementById('azan-select')?.value || 0];
-      // Remember the chosen muezzin: before this, every launch silently went back to Makkah.
-      try { localStorage.setItem('alfaz_azan_sound', String(document.getElementById('azan-select')?.value || 0)); } catch (e) {}
-      azPlayer.src = src;
+      const selIdx = document.getElementById('azan-select')?.value || localStorage.getItem('alfaz_azan_sound') || 0;
+      const src = azanSources[selIdx] || azanSources[0];
+      try { localStorage.setItem('alfaz_azan_sound', String(selIdx)); } catch (e) {}
+      getUnlockedAudioCtx();
+      if (azPlayer.getAttribute('data-primed-src') !== src) {
+        azPlayer.preload = 'auto';
+        azPlayer.src = src;
+        azPlayer.setAttribute('data-primed-src', src);
+        try { azPlayer.load(); } catch (e) {}
+      }
       azPlayer.volume = 1.0;
       azPlayer.muted = false;
-      try { azPlayer.load(); } catch (e) {}
-      azPlayer.currentTime = 0;
+      try { azPlayer.currentTime = 0; } catch (e) {}
       requestWakeLock();
       vibrate([200, 100, 200, 100, 200]);
       const playPromise = azPlayer.play();
       if (playPromise !== undefined) {
         playPromise.then(() => {
+          audioUnlocked = true;
           const lBtn = document.getElementById('azan-listen-btn');
           if (lBtn) lBtn.classList.add('hidden');
         }).catch(err => {
           const lBtn = document.getElementById('azan-listen-btn');
           if (lBtn) lBtn.classList.remove('hidden');
+          playHarmonicChime(true);
           console.warn('Audio autoplay failed:', err);
         });
       }

@@ -28,44 +28,76 @@ if (PHP_SAPI !== 'cli') {
 $glob = glob($cfg['dir'] . '/user-*.json') ?: [];
 $now = time();
 $horizon = $now + $cfg['window'] * 60;
+$staleBefore = $now - 1800;
 $sent = $skipped = $failed = $pruned = $noop = 0;
 $lasterr = '';
 
 foreach ($glob as $file) {
-    $snap = json_decode((string)file_get_contents($file), true);
-    if (!is_array($snap) || empty($snap['events'])) { continue; }
-    $changed = false; $keep = []; $has_future = false;
+    $fh = @fopen($file, 'c+');
+    if (!$fh || !@flock($fh, LOCK_EX)) {
+        if ($fh) @fclose($fh);
+        continue;
+    }
+    $raw = stream_get_contents($fh);
+    $snap = $raw ? json_decode($raw, true) : null;
+    if (!is_array($snap) || empty($snap['events'])) {
+        flock($fh, LOCK_UN);
+        fclose($fh);
+        if (is_array($snap) && empty($snap['events'])) @unlink($file);
+        continue;
+    }
+    $changed = false; $keep = [];
+    $snapSubId = (string)($snap['sub_id'] ?? '');
     foreach ($snap['events'] as $e) {
-        $due = (int)($e['send_at'] ?? 0) <= $horizon;
-        if (!$due) { $keep[] = $e; $has_future = true; continue; }
-        if (!empty($e['sent'])) { $pruned++; $changed = true; continue; }          // delivered
-        if (!empty($e['pre_sent'])) {                                            // scheduled by OneSignal already
-            if ((int)($e['send_at'] ?? 0) <= $now) { $pruned++; $changed = true; continue; }
-            $keep[] = $e; continue;                                              // leave it alone, it is in flight
+        $sendAt = (int)($e['send_at'] ?? 0);
+        if ($sendAt > $horizon) { $keep[] = $e; continue; }
+        if (!empty($e['sent'])) { $pruned++; $changed = true; continue; }
+        if (!empty($e['pre_sent']) && !empty($e['nid'])) {
+            if ($sendAt <= $now) { $pruned++; $changed = true; continue; }
+            $keep[] = $e; continue;
         }
-        if ((int)($e['attempts'] ?? 0) >= 3) {          // three cycles, so the reason outlives the run
+        if ($sendAt < $staleBefore) {
+            $pruned++; $changed = true; continue;
+        }
+        if ((int)($e['attempts'] ?? 0) >= 3) {
             @file_put_contents($cfg['dir'] . '/delivery.log', date('c') . ' dropped '
                 . substr((string)($e['id'] ?? '?'), 0, 24) . ' error='
                 . substr((string)($e['error'] ?? 'none'), 0, 220) . "\n", FILE_APPEND);
             $pruned++; $changed = true; continue;
         }
-        // `sent` is only set on success; a failed attempt retries once, then gives up.
-        // OneSignal's own ttl drops anything older than an hour, so we can never deliver
-        // a stale prayer alert late — worst case is no alert, which the log records.
+        if (empty($e['sub_id']) && $snapSubId !== '') $e['sub_id'] = $snapSubId;
         $e['attempts'] = (int)($e['attempts'] ?? 0) + 1; $changed = true;
         $r = push_send($e, $e['ext'] ?? $snap['uid'], $cfg);
         if ($r['ok']) {
-            $e['sent'] = $now;
-            if (!empty($r['noop'])) { $noop++; } else { $sent++; $e['nid'] = $r['id']; }
+            if (!empty($r['noop'])) {
+                $noop++;
+            } else {
+                $e['sent'] = $now;
+                $sent++;
+                $e['nid'] = $r['id'];
+            }
+        } else {
+            $failed++;
+            $e['error'] = substr((string)($r['error'] ?? '?'), 0, 200);
+            $lasterr = $e['error'];
         }
-        else { $failed++; $e['error'] = substr((string)($r['error'] ?? '?'), 0, 200); $lasterr = $e['error']; }
-        $keep[] = $e; // kept one extra cycle for the delivery log, then pruned
+        $keep[] = $e;
     }
-    if ($keep === []) { @unlink($file); continue; }        // empty or all-past schedule: forget the device
+    if ($keep === []) {
+        flock($fh, LOCK_UN);
+        fclose($fh);
+        @unlink($file);
+        continue;
+    }
     if ($changed) {
         $snap['events'] = array_values($keep);
-        @file_put_contents($file, json_encode($snap), LOCK_EX);
+        ftruncate($fh, 0);
+        rewind($fh);
+        fwrite($fh, json_encode($snap));
+        fflush($fh);
     }
+    flock($fh, LOCK_UN);
+    fclose($fh);
 }
 echo "abdo-push-cron " . date('c') . " cfg=" . basename((string)($cfg["config_file"] ?? "?")) . " files=" . count($glob) . " sent=$sent delivered=$noop failed=$failed pruned=$pruned skipped=$skipped transport=" . $cfg['transport']
     . ($lasterr ? "  last_error=" . substr(preg_replace('/\s+/', ' ', $lasterr), 0, 170) : '')
