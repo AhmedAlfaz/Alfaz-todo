@@ -1,0 +1,38 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /push/
+Disallow: /tools/
+Disallow: /2/
+
+User-agent: Googlebot
+Allow: /
+Disallow: /api/
+Disallow: /push/
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /api/
+Disallow: /push/
+
+User-agent: GPTBot
+Allow: /
+Disallow: /api/
+Disallow: /push/
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /api/
+Disallow: /push/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /api/
+Disallow: /push/
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /api/
+Disallow: /push/
+
+Sitemap: https://abdoapp.com/sitemap.xml

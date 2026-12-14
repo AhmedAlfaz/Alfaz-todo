@@ -1,0 +1,23 @@
+# ABDO (عبده) — Offline-First Islamic Tasks, Long-Term Planner & Azan PWA
+
+> Canonical URL: https://abdoapp.com/
+> Languages: English (EN, LTR) & Arabic (AR, RTL)
+> Platforms: Web, Android PWA, iOS 16.4+ Home Screen Standalone PWA, Desktop
+
+## Overview (English)
+ABDO is a free, privacy-respecting, offline-first Progressive Web App (PWA) combining daily task management, a Hijri/Gregorian long-term planner, accurate prayer time & Azan reminders (13 authentic muezzin voices), a 3D magnetic Qibla compass, an authentic Adhkar & Duas library, and a Holy Quran reader with Khatmah tracking. Works instantly on-device in Guest Mode with optional cross-device account cloud sync and portable JSON backup/restore.
+
+## نظرة عامة (العربية)
+عبده (ABDO) هو تطبيق ويب تقدمي (PWA) مجاني يعمل بدون إنترنت أولاً، يجمع بين إدارة المهام اليومية والخطوات الفرعية والإملاء الصوتي، ومخطط طويل المدى بالمناسبات الإسلامية والتقويم الهجري والميلادي، وتنبيهات مواقيت الصلاة والأذان (١٣ صوتاً لمؤذني الحرمين والأقصى ومصر وتركيا)، وبوصلة ثلاثية الأبعاد لتحديد اتجاه القبلة، ومكتبة الأذكار والأدعية المأثورة، والمصحف الشريف مع متابعة الختمة، مع دعم كامل للغتين العربية والإنجليزية والوضع المظلم والمزامنة السحابية الاختيارية.
+
+## Key Features
+- **Tasks & Productivity:** Collapsible quick-add task bar, continuous EN/AR voice-to-text dictation, natural-language time detection, Today/Tomorrow quick scheduling, categories (Deen, Work, Personal, Shopping, Health), inline checkable subtasks/steps, notes, recurring tasks, and instant full-text search.
+- **Long-Term Planner:** Month, Week, and Year calendar views with Hijri dates, Islamic occasions, country holidays, and custom recurring plans.
+- **Prayer Times & Azan Alerts:** Automatic Umm al-Qura / location-aware prayer times, foreground Azan audio (13 MP3s), oriental/western reminder tones, and background Web Push notifications on Android & iOS PWA.
+- **3D Qibla Compass:** Live magnetic declination (WMM) + tilt-compensated 3D compass bearing to the Kaaba in Makkah.
+- **Quran & Adhkar Library:** Full Quran reader with audio recitation & Khatmah pace planner, plus authentic morning/evening Adhkar, Duas, and tap counters.
+
+## Technical Links
+- App Home: https://abdoapp.com/
+- PWA Manifest: https://abdoapp.com/manifest.json
+- Sitemap: https://abdoapp.com/sitemap.xml
