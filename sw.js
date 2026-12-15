@@ -6,6 +6,7 @@
 // screen offline. So: required files use addAll (all-or-nothing, install fails -> the old worker
 // keeps serving and we fix the deploy), optional files are best-effort.
 
+// v66 patch: refresh core shell for standalone install-button guard
 const VERSION = 'v66';
 const CACHE_NAME = 'alfaz-todo-' + VERSION;
 

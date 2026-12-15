@@ -201,6 +201,9 @@
       [dir="rtl"] #sidebar.sidebar.open { left: auto !important; right: 0 !important; transform: translateX(0) !important; }
       .mobile-overlay.active { display: block; }
     }
+    @media all and (display-mode: standalone) {
+      #install-app-btn { display: none !important; }
+    }
     .toast {
       animation: slideIn 0.5s ease, slideOut 0.5s ease 4.5s;
       animation-fill-mode: forwards;
@@ -3125,6 +3128,7 @@
       const ic = document.getElementById('menu-icon');
       const fab = document.getElementById('mobile-menu-btn');
       if (sidebarOpen) {
+        syncInstallButtonVisibility();
         sb.classList.add('open');
         ov.classList.add('active');
         if (ic) ic.className = 'fas fa-times';
@@ -3155,7 +3159,10 @@
 
     // ===== NOTIFICATIONS =====
     function isStandalonePWA() {
-      try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; }
+      try {
+        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        return isStandalone;
+      } catch (e) { return false; }
     }
     function requestNotificationPermission() {
       unlockMobileAudio();
@@ -3252,6 +3259,7 @@
       document.getElementById('date-display').innerText = new Date().toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US', { weekday:'long', month:'long', day:'numeric' });
       updatePlannerSubtitle();
       populateToneSelects();
+      syncInstallButtonVisibility();
     }
 
     // ===== MOBILE BACK BUTTON (HTML5 HISTORY API) =====
@@ -4466,23 +4474,42 @@
 
     let deferredInstallPrompt = null;
     const isIOSDevice = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    function syncInstallButtonVisibility() {
+      const b = document.getElementById('install-app-btn');
+      if (!b) return;
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      if (isStandalone) {
+        b.classList.add('hidden');
+        b.style.display = 'none';
+        return;
+      }
+      b.style.display = '';
+      if (isIOSDevice || deferredInstallPrompt) {
+        b.classList.remove('hidden');
+      } else {
+        b.classList.add('hidden');
+      }
+    }
+    try {
+      const standaloneMq = window.matchMedia('(display-mode: standalone)');
+      if (standaloneMq && typeof standaloneMq.addEventListener === 'function') {
+        standaloneMq.addEventListener('change', syncInstallButtonVisibility);
+      }
+    } catch (e) {}
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
+      if (isStandalonePWA()) { syncInstallButtonVisibility(); return; }
       deferredInstallPrompt = e;
-      const b = document.getElementById('install-app-btn');
-      if (b) b.classList.remove('hidden');
+      syncInstallButtonVisibility();
     });
     window.addEventListener('appinstalled', () => {
       deferredInstallPrompt = null;
       const b = document.getElementById('install-app-btn');
-      if (b) b.classList.add('hidden');
+      if (b) { b.classList.add('hidden'); b.style.display = 'none'; }
       showToast('✅ ' + (i18n[currentLang].appInstalled || 'App installed!'), 'success');
     });
     function showInstallButtonAlways() {
-      if (isIOSDevice) {
-        const b = document.getElementById('install-app-btn');
-        if (b) b.classList.remove('hidden');
-      }
+      syncInstallButtonVisibility();
     }
     function installApp() {
       const b = document.getElementById('install-app-btn');
@@ -7695,6 +7722,7 @@
     }
 
     function updateAuthUiState() {
+      syncInstallButtonVisibility();
       const t = i18n[currentLang] || i18n.en;
       const guestCard = document.getElementById('sidebar-guest-card');
       const userCard = document.getElementById('sidebar-user-card');
