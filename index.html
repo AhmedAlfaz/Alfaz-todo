@@ -4,11 +4,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#2563EB">
+  <meta name="theme-color" content="#f9fafb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111827" media="(prefers-color-scheme: dark)">
   <meta name="description" content="ABDO (عبده) — Free offline-first Islamic task manager, Hijri & Gregorian long-term planner, prayer time & Azan reminders, 3D Qibla compass, Quran reader, and Adhkar library in English & Arabic.">
   <meta name="robots" content="index, follow">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="ABDO">
   <title>ABDO - Islamic Tasks & Reminders</title>
   <link rel="manifest" href="manifest.json">
@@ -83,12 +84,13 @@
     #auth-modal.hidden,
     #account-modal.hidden,
     #khatmah-modal.hidden { display: none !important; visibility: hidden !important; pointer-events: none !important; }
-    html, body { margin: 0; min-height: 100%; }
+    html, body { margin: 0; min-height: 100%; background-color: #f9fafb; box-sizing: border-box; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       transition: background-color 0.3s ease, color 0.3s ease;
-      background: #f9fafb;
+      background-color: #f9fafb;
       color: #1f2937;
+      padding-top: env(safe-area-inset-top, 0px);
     }
     .flex { display: flex; }
     .flex-col { flex-direction: column; }
@@ -130,10 +132,23 @@
     .shadow-sm { box-shadow: 0 1px 2px rgba(0,0,0,.06); }
     button, a, select, input, textarea, label { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     button { cursor: pointer; }
-    .menu-fab { position: fixed; top: 1rem; left: 1rem; }
+    .menu-fab { position: fixed; top: calc(1rem + env(safe-area-inset-top, 0px)); left: 1rem; }
     [dir="rtl"] .menu-fab { left: auto; right: 1rem; }
     .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 35; display: flex; background: #fff; border-top: 1px solid #e5e7eb; padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -2px 10px rgba(0,0,0,.05); }
     .dark .bottom-nav { background: #1f2937; border-top-color: #374151; }
+    #azan-alert-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      box-sizing: border-box;
+      padding-top: calc(24px + env(safe-area-inset-top, 0px));
+      padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    }
     .bnav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px 0 6px; color: #9ca3af; font-size: 10px; font-weight: 600; }
     .bnav-item i { font-size: 17px; }
     .bnav-item.active { color: #2563eb; }
@@ -145,7 +160,7 @@
     #sidebar { width: 16rem; height: 100vh; height: 100dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; background: #fff; border-right: 1px solid #e5e7eb; }
     [dir="rtl"] #sidebar { border-right: none; border-left: 1px solid #e5e7eb; }
     main { flex: 1; background: #f9fafb; }
-    .dark body, .dark { background: #111827; color: #e5e7eb; }
+    .dark body, .dark { background-color: #111827; color: #e5e7eb; }
     .dark #sidebar, .dark .bg-white { background: #1f2937; }
     .dark main, .dark .bg-gray-50 { background: #111827; }
     .nav-item.active { background-color: #EFF6FF; color: #2563EB; font-weight: 600; }
@@ -372,7 +387,7 @@
         <span data-i18n="refreshAppBtn">Refresh / Update App</span>
       </button>
       <p id="app-version" class="text-center text-[11px] text-gray-400 dark:text-gray-500 py-1 select-all">
-        <span data-i18n="appVersionLabel">App version</span>: <span id="app-version-num">v64</span>
+        <span data-i18n="appVersionLabel">App version</span>: <span id="app-version-num">v65</span>
       </p>
       <button onclick="openAudioStudioModal()" class="w-full flex items-center justify-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 px-3 rounded-lg text-sm font-medium transition">
         <i class="fas fa-volume-up"></i>
@@ -1262,41 +1277,6 @@
       </div>
     </div>
 
-    <!-- ===== FULL-SCREEN AZAN PRAYER ALERT MODAL ===== -->
-    <div id="azan-alert-modal" class="hidden fixed inset-0 bg-gradient-to-b from-indigo-950 via-slate-900 to-black z-[100] flex flex-col items-center justify-between p-6 sm:p-10 text-white overflow-y-auto">
-      <div class="w-full flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <i class="fas fa-mosque text-emerald-400 text-2xl animate-pulse"></i>
-          <span class="font-bold text-sm sm:text-base tracking-wider uppercase text-emerald-300" data-i18n="azanAlertHeader">Call to Prayer</span>
-        </div>
-        <button onclick="closeAzanAlertModal(false)" class="text-gray-400 hover:text-white transition p-2 text-xl" title="Close"><i class="fas fa-times"></i></button>
-      </div>
-
-      <div class="flex flex-col items-center text-center my-auto py-8">
-        <div class="w-24 h-24 sm:w-32 sm:h-32 rounded-full bg-emerald-500/20 border-2 border-emerald-400/50 flex items-center justify-center mb-6 shadow-2xl shadow-emerald-500/30 animate-bounce-slow">
-          <i class="fas fa-mosque text-4xl sm:text-6xl text-emerald-300"></i>
-        </div>
-        <h2 class="text-4xl sm:text-6xl font-extrabold tracking-tight mb-2" id="azan-modal-prayer-name">Maghrib</h2>
-        <p class="text-xl sm:text-2xl text-emerald-300 font-semibold mb-6" id="azan-modal-prayer-time">18:45</p>
-        <p class="text-base sm:text-lg text-gray-300 max-w-md leading-relaxed" data-i18n="azanModalQuote">"Come to prayer, come to success. Hayya 'ala-s-Salah, Hayya 'ala-l-Falah."</p>
-      </div>
-
-      <div class="w-full max-w-md space-y-3 pb-4">
-        <button onclick="startAzanAudio()" id="azan-listen-btn" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold py-3.5 px-6 rounded-2xl shadow-xl transition flex items-center justify-center gap-2 text-base">
-          <i class="fas fa-volume-up text-lg"></i>
-          <span data-i18n="listenAzanBtn">Listen to Azan</span>
-        </button>
-        <button onclick="silenceAzanAudio()" id="azan-silence-btn" class="w-full bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold py-3.5 px-6 rounded-2xl transition flex items-center justify-center gap-2 text-base">
-          <i class="fas fa-volume-mute"></i>
-          <span data-i18n="silenceAzanBtn">Silence Azan</span>
-        </button>
-        <button onclick="completePrayerFromModal()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 px-6 rounded-2xl shadow-2xl transition flex items-center justify-center gap-2 text-lg">
-          <i class="fas fa-check-circle text-xl"></i>
-          <span data-i18n="iHavePrayedBtn">I Have Prayed (أتممت الصلاة)</span>
-        </button>
-      </div>
-    </div>
-
     <!-- ===== TASK REMINDER ALERT MODAL ===== -->
     <div id="task-alarm-modal" class="hidden fixed inset-0 bg-black/85 z-[100] flex items-center justify-center p-4">
       <div class="bg-white dark:bg-gray-800 rounded-2xl max-w-md w-full p-6 shadow-2xl border-2 border-amber-400 dark:border-gray-700 flex flex-col items-center text-center">
@@ -1443,7 +1423,7 @@
 
   <!-- ==================== JAVASCRIPT ==================== -->
   <script>
-    const APP_VERSION = 'v64';
+    const APP_VERSION = 'v65';
     window.ABDO_APP_VERSION = APP_VERSION;
     // ===== i18n =====
     const i18n = {
@@ -2041,7 +2021,7 @@
           try { localStorage.setItem(k, String(payload.data[k])); } catch (e) {}
         });
         showToast(i18n[currentLang].restoreDone || '✅ Backup restored. Reloading…', 'success');
-        setTimeout(() => { window.location.href = window.location.pathname + '?v=64&t=' + Date.now(); }, 900);
+        setTimeout(() => { window.location.href = window.location.pathname + '?v=65&t=' + Date.now(); }, 900);
       };
       reader.onerror = () => showToast('❌ ' + (i18n[currentLang].restoreInvalid || 'That file is not an ABDO backup.'), 'error');
       reader.readAsText(file);
@@ -2889,7 +2869,7 @@
 
     function checkForAppUpdate() {
       showToast(i18n[currentLang].checkingUpdateToast || '🔄 Checking for updates & reloading...', 'info');
-      const go = () => { window.location.href = window.location.pathname + '?v=64&t=' + Date.now(); };
+      const go = () => { window.location.href = window.location.pathname + '?v=65&t=' + Date.now(); };
       const wipe = (typeof caches !== 'undefined')
         ? caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k)))).catch(() => {})
         : Promise.resolve();
@@ -8164,5 +8144,39 @@
       <span data-i18n="library">Library</span>
     </button>
   </nav>
+
+  <div id="azan-alert-modal" class="hidden fixed inset-0 bg-gradient-to-b from-indigo-950 via-slate-900 to-black z-[200] flex flex-col items-center justify-between px-6 sm:px-10 text-white overflow-y-auto">
+    <div class="w-full flex items-center justify-between flex-shrink-0">
+      <div class="flex items-center gap-2">
+        <i class="fas fa-mosque text-emerald-400 text-2xl animate-pulse"></i>
+        <span class="font-bold text-sm sm:text-base tracking-wider uppercase text-emerald-300" data-i18n="azanAlertHeader">Call to Prayer</span>
+      </div>
+      <button onclick="closeAzanAlertModal(false)" class="text-gray-400 hover:text-white transition p-2 text-xl" title="Close"><i class="fas fa-times"></i></button>
+    </div>
+
+    <div class="flex flex-col items-center text-center my-auto py-6">
+      <div class="w-24 h-24 sm:w-32 sm:h-32 rounded-full bg-emerald-500/20 border-2 border-emerald-400/50 flex items-center justify-center mb-5 shadow-2xl shadow-emerald-500/30 animate-bounce-slow">
+        <i class="fas fa-mosque text-4xl sm:text-6xl text-emerald-300"></i>
+      </div>
+      <h2 class="text-4xl sm:text-6xl font-extrabold tracking-tight mb-2" id="azan-modal-prayer-name">Maghrib</h2>
+      <p class="text-xl sm:text-2xl text-emerald-300 font-semibold mb-5" id="azan-modal-prayer-time">18:45</p>
+      <p class="text-base sm:text-lg text-gray-300 max-w-md leading-relaxed" data-i18n="azanModalQuote">"Come to prayer, come to success. Hayya 'ala-s-Salah, Hayya 'ala-l-Falah."</p>
+    </div>
+
+    <div class="w-full max-w-md space-y-3 flex-shrink-0">
+      <button onclick="startAzanAudio()" id="azan-listen-btn" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold py-3.5 px-6 rounded-2xl shadow-xl transition flex items-center justify-center gap-2 text-base">
+        <i class="fas fa-volume-up text-lg"></i>
+        <span data-i18n="listenAzanBtn">Listen to Azan</span>
+      </button>
+      <button onclick="silenceAzanAudio()" id="azan-silence-btn" class="w-full bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold py-3.5 px-6 rounded-2xl transition flex items-center justify-center gap-2 text-base">
+        <i class="fas fa-volume-mute"></i>
+        <span data-i18n="silenceAzanBtn">Silence Azan</span>
+      </button>
+      <button onclick="completePrayerFromModal()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 px-6 rounded-2xl shadow-2xl transition flex items-center justify-center gap-2 text-lg">
+        <i class="fas fa-check-circle text-xl"></i>
+        <span data-i18n="iHavePrayedBtn">I Have Prayed (أتممت الصلاة)</span>
+      </button>
+    </div>
+  </div>
 </body>
 </html>
