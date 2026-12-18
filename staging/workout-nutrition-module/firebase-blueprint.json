@@ -1,0 +1,389 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User nutrition goals, workout cadence target, and app preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "unitSystem": {
+          "type": "string",
+          "enum": ["metric", "imperial"]
+        },
+        "fastingMode": {
+          "type": "boolean"
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"]
+        },
+        "caloriesGoal": {
+          "type": "number"
+        },
+        "proteinGoal": {
+          "type": "number"
+        },
+        "carbsGoal": {
+          "type": "number"
+        },
+        "fatsGoal": {
+          "type": "number"
+        },
+        "fiberGoal": {
+          "type": "number"
+        },
+        "waterGoalMl": {
+          "type": "number"
+        },
+        "weeklyWorkoutTarget": {
+          "type": "number"
+        },
+        "seeded": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "unitSystem",
+        "fastingMode",
+        "theme",
+        "caloriesGoal",
+        "proteinGoal",
+        "carbsGoal",
+        "fatsGoal",
+        "fiberGoal",
+        "waterGoalMl",
+        "weeklyWorkoutTarget",
+        "seeded",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkoutRoutine": {
+      "title": "WorkoutRoutine",
+      "description": "A reusable workout routine template with scheduled days and bounded exercises.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Strength", "Cardio", "Mobility", "Core"]
+        },
+        "scheduleSlot": {
+          "type": "string",
+          "enum": ["After Fajr", "Morning", "Midday", "After Asr", "Evening", "Anytime"]
+        },
+        "daysOfWeek": {
+          "type": "array",
+          "description": "Bounded up to 7 day indices (0-6)."
+        },
+        "estimatedMinutes": {
+          "type": "number"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "exercises": {
+          "type": "array",
+          "description": "Bounded up to 25 exercise objects."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "category",
+        "scheduleSlot",
+        "daysOfWeek",
+        "estimatedMinutes",
+        "description",
+        "exercises",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkoutLog": {
+      "title": "WorkoutLog",
+      "description": "A completed workout session record for a specific calendar date.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "routineId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "routineName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Strength", "Cardio", "Mobility", "Core"]
+        },
+        "durationMinutes": {
+          "type": "number"
+        },
+        "caloriesBurned": {
+          "type": "number"
+        },
+        "totalVolumeKg": {
+          "type": "number"
+        },
+        "completedSets": {
+          "type": "number"
+        },
+        "totalSets": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "date",
+        "routineId",
+        "routineName",
+        "category",
+        "durationMinutes",
+        "caloriesBurned",
+        "totalVolumeKg",
+        "completedSets",
+        "totalSets",
+        "notes",
+        "createdAt"
+      ]
+    },
+    "MealEntry": {
+      "title": "MealEntry",
+      "description": "A logged meal item for a specific date and meal slot.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "slot": {
+          "type": "string",
+          "enum": ["meal_1", "meal_2", "meal_3", "meal_4"]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "servingLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "servings": {
+          "type": "number"
+        },
+        "calories": {
+          "type": "number"
+        },
+        "protein": {
+          "type": "number"
+        },
+        "carbs": {
+          "type": "number"
+        },
+        "fats": {
+          "type": "number"
+        },
+        "fiber": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "date",
+        "slot",
+        "name",
+        "servingLabel",
+        "servings",
+        "calories",
+        "protein",
+        "carbs",
+        "fats",
+        "fiber",
+        "createdAt"
+      ]
+    },
+    "WaterLog": {
+      "title": "WaterLog",
+      "description": "Daily hydration total in milliliters keyed by YYYY-MM-DD.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "waterMl": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "date", "waterMl", "updatedAt"]
+    },
+    "CustomFood": {
+      "title": "CustomFood",
+      "description": "User-saved reusable meal or food entry for quick nutrition logging.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "servingLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "calories": {
+          "type": "number"
+        },
+        "protein": {
+          "type": "number"
+        },
+        "carbs": {
+          "type": "number"
+        },
+        "fats": {
+          "type": "number"
+        },
+        "fiber": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "servingLabel",
+        "calories",
+        "protein",
+        "carbs",
+        "fats",
+        "fiber",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User goals, schedule preferences, and theme settings."
+    },
+    "/users/{userId}/routines/{routineId}": {
+      "schema": "WorkoutRoutine",
+      "description": "User workout routines and exercise templates."
+    },
+    "/users/{userId}/workoutLogs/{logId}": {
+      "schema": "WorkoutLog",
+      "description": "Completed workout history entries."
+    },
+    "/users/{userId}/mealEntries/{entryId}": {
+      "schema": "MealEntry",
+      "description": "Daily logged meal and macro records."
+    },
+    "/users/{userId}/waterLogs/{dateKey}": {
+      "schema": "WaterLog",
+      "description": "Daily hydration intake records keyed by YYYY-MM-DD."
+    },
+    "/users/{userId}/customFoods/{foodId}": {
+      "schema": "CustomFood",
+      "description": "Reusable custom foods saved by the user."
+    }
+  }
+}
