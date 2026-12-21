@@ -13,6 +13,11 @@ function abdo_validate_password(string $pass): void {
     }
 }
 
+function abdo_clean_lang(mixed $raw): string {
+    $l = is_string($raw) ? strtolower(trim($raw)) : 'en';
+    return in_array($l, ['en', 'ar', 'ru'], true) ? $l : 'en';
+}
+
 function abdo_ensure_entitlement(PDO $pdo, int $userId): void {
     $now = api_now();
     $st = $pdo->prepare("INSERT IGNORE INTO entitlements (user_id, plan_tier, status, source, updated_at) VALUES (?, 'free', 'active', 'system', ?)");
@@ -73,7 +78,7 @@ function handle_register(PDO $pdo, array $in): never {
     $email = abdo_clean_email((string)($in['email'] ?? ''));
     $pass = (string)($in['password'] ?? '');
     $name = abdo_cut(trim((string)($in['name'] ?? '')), 120);
-    $lang = (($in['lang'] ?? 'en') === 'ar') ? 'ar' : 'en';
+    $lang = abdo_clean_lang($in['lang'] ?? 'en');
     abdo_validate_password($pass);
 
     $st = $pdo->prepare('SELECT * FROM users WHERE email = ? LIMIT 1');
@@ -138,7 +143,7 @@ function handle_verify_email(PDO $pdo, array $in): never {
 function handle_resend_code(PDO $pdo, array $in): never {
     $email = abdo_clean_email((string)($in['email'] ?? ''));
     $purpose = (($in['purpose'] ?? 'verify') === 'reset') ? 'reset' : 'verify';
-    $lang = (($in['lang'] ?? 'en') === 'ar') ? 'ar' : 'en';
+    $lang = abdo_clean_lang($in['lang'] ?? 'en');
 
     $st = $pdo->prepare('SELECT id, email_verified_at FROM users WHERE email = ? LIMIT 1');
     $st->execute([$email]);
@@ -157,7 +162,7 @@ function handle_login(PDO $pdo, array $in): never {
     $email = abdo_clean_email((string)($in['email'] ?? ''));
     $pass = (string)($in['password'] ?? '');
     $device = (string)($in['device'] ?? '');
-    $lang = (($in['lang'] ?? 'en') === 'ar') ? 'ar' : 'en';
+    $lang = abdo_clean_lang($in['lang'] ?? 'en');
 
     api_rate_limit($pdo, "login:{$email}:" . api_client_ip(), 10, 900);
 
@@ -183,7 +188,7 @@ function handle_login(PDO $pdo, array $in): never {
 
 function handle_forgot_password(PDO $pdo, array $in): never {
     $email = abdo_clean_email((string)($in['email'] ?? ''));
-    $lang = (($in['lang'] ?? 'en') === 'ar') ? 'ar' : 'en';
+    $lang = abdo_clean_lang($in['lang'] ?? 'en');
     api_rate_limit($pdo, 'forgot_ip:' . api_client_ip(), 10, 3600);
 
     $st = $pdo->prepare('SELECT id FROM users WHERE email = ? LIMIT 1');
@@ -239,7 +244,9 @@ function abdo_finish_oauth(PDO $pdo, string $provider, string $sub, string $emai
         $u = $st2->fetch();
     }
 
+    $isNewUser = false;
     if (!$u) {
+        $isNewUser = true;
         if ($email === '') {
             api_error('email_required', 'Could not retrieve email from provider.', 400);
         }
@@ -267,14 +274,15 @@ function abdo_finish_oauth(PDO $pdo, string $provider, string $sub, string $emai
     api_json([
         'ok' => true,
         'token' => $token,
-        'user' => api_user_payload($pdo, $u)
+        'user' => api_user_payload($pdo, $u),
+        'is_new_user' => $isNewUser
     ]);
 }
 
 function handle_oauth_google(PDO $pdo, array $in): never {
     api_rate_limit($pdo, 'oauth_ip:' . api_client_ip(), 20, 900);
     $info = abdo_verify_google_token((string)($in['id_token'] ?? ''));
-    $lang = (($in['lang'] ?? 'en') === 'ar') ? 'ar' : 'en';
+    $lang = abdo_clean_lang($in['lang'] ?? 'en');
     $device = (string)($in['device'] ?? '');
     abdo_finish_oauth($pdo, 'google', $info['sub'], $info['email'], $info['name'], $lang, $device);
 }
@@ -283,7 +291,7 @@ function handle_oauth_apple(PDO $pdo, array $in): never {
     api_rate_limit($pdo, 'oauth_ip:' . api_client_ip(), 20, 900);
     $info = abdo_verify_apple_token((string)($in['id_token'] ?? ''));
     $name = trim((string)($in['name'] ?? ''));
-    $lang = (($in['lang'] ?? 'en') === 'ar') ? 'ar' : 'en';
+    $lang = abdo_clean_lang($in['lang'] ?? 'en');
     $device = (string)($in['device'] ?? '');
     abdo_finish_oauth($pdo, 'apple', $info['sub'], $info['email'], $name, $lang, $device);
 }
@@ -316,6 +324,11 @@ function handle_delete_account(PDO $pdo, array $in): never {
         $pdo->prepare('DELETE FROM user_tasks WHERE user_id = ?')->execute([$uid]);
         $pdo->prepare('DELETE FROM user_plans WHERE user_id = ?')->execute([$uid]);
         $pdo->prepare('DELETE FROM user_custom_lib WHERE user_id = ?')->execute([$uid]);
+        $pdo->prepare('DELETE FROM user_workout_routines WHERE user_id = ?')->execute([$uid]);
+        $pdo->prepare('DELETE FROM user_workout_logs WHERE user_id = ?')->execute([$uid]);
+        $pdo->prepare('DELETE FROM user_meal_entries WHERE user_id = ?')->execute([$uid]);
+        $pdo->prepare('DELETE FROM user_water_logs WHERE user_id = ?')->execute([$uid]);
+        $pdo->prepare('DELETE FROM user_custom_foods WHERE user_id = ?')->execute([$uid]);
         $pdo->prepare('DELETE FROM user_kv WHERE user_id = ?')->execute([$uid]);
         $pdo->prepare('DELETE FROM group_members WHERE user_id = ?')->execute([$uid]);
         $pdo->prepare('DELETE FROM entitlements WHERE user_id = ?')->execute([$uid]);

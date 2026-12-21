@@ -1,7 +1,166 @@
-# Project Draft — Alfaz todo Vision
+# Project Draft — ABDO (`www.abdoapp.com`) Master Strategy & Decisions
 
-> Living brainstorm. Thoughts, ideas, and directions that evolve as we learn and build.
-> This file helps us find the final plan for v1.
+> **المرجع الحي المعتمد (Source of Truth) — آخر تحديث: 2026-12-20**
+> هذا القسم يوثّق كافة القرارات المعمارية والاستراتيجية المتفق عليها حتى لا يضيع أي سياق عبر الجلسات أو الأشهر. أي جلسة تطوير جديدة تقرأ هذا القسم مع `AGENTS.md` أولاً قبل اقتراح أو تعديل أي كود.
+
+---
+
+## 1) الرؤية الحالية ومسار النشر (`abdoapp.com` → Play Store & App Store)
+
+- **الهدف المباشر:** بناء `www.abdoapp.com` كـ Web App / PWA متماسك وسريع بمستوى عالمي أولاً، تمهيداً لتغليفه ونشره على **Google Play Store** و **Apple App Store** (عبر Capacitor / TWA).
+- **البنية المعتمدة (Zero-Build — لا رجعة عنها):**
+  - الواجهة: Plain HTML/CSS/JS + Tailwind CSS v3 (CDN) + Font Awesome 6.4 (بدون React أو Vite أو npm أو Firebase أو Supabase).
+  - الخادم وقاعدة البيانات: Hostinger **PHP 8.3 + MySQL (`InnoDB`, `utf8mb4`, `u422954189_abdo_alfa`)** عبر `abdo-api.php` و `api/`.
+  - جاهزية المتاجر مبنية مسبقاً في الكود: دعم `safe-area-inset` للموبايل، دعم بروتوكول `capacitor:` في `resolveApiEndpoint()`، ودعم `history.pushState` لزر الرجوع على أندرويد.
+- **حماية الإنتاج:** دفع الكود إلى `main` على GitHub يفعّل المزامنة التلقائية مع استضافة Hostinger (`public_html/`) خلال ~30 ثانية؛ لذلك يُختبر كل تغيير محلياً وعبر بوابات الفحص قبل أي رفع على `main`.
+
+---
+
+## 2) قواعد الانضباط الهندسي والصيانة (Engineering Discipline)
+
+1. **العمل طبقة بطبقة (Single-Layer Scope):** تقسيم كل ميزة كبيرة إلى طبقات مستقلة (MySQL/PHP ← التخزين والمزامنة ← المنطق الزمني ← كل شاشة واجهة ← Service Worker) مع تشغيل `python3 tools/gates.py` والاختبارات المرافقة بعد كل خطوة.
+2. **مبدأ «الشغل على نظافة» (Fix-As-You-Go):** أي عطل قديم أو اختبار حماية متعثر يُكتشف أثناء العمل يُصلح فوراً في وقته (ولا تُحذف اختبارات الحماية المفيدة، بل تُحدَّث لتعمل بانتظام).
+3. **قواعد البنية غير القابلة للتفاوض (`AGENTS.md`):**
+   - دعم كامل للغات الثلاث (العربية والإنجليزية والروسية) عبر `const i18n` (`EN = AR = RU` كاملة مع تطابق المتغيرات `{placeholder}` آلياً في `tools/gates.py`) مع خصائص RTL المنطقية (`ms-`/`me-`/`ps-`/`pe-`/`text-start`/`border-e`).
+   - كل حسابات التواريخ والأيام تمر حصراً عبر دوال DST-safe (`isoToDay`, `dayToIso`, `getTodayString`, `shiftHHMM`) وتُغطى بحالات في `tools/test_planner_time.py`.
+   - كل ميزة تخزّن بيانات للمستخدم تُسجَّل في 5 نقاط بلا استثناء:
+     1. `localStorage` (مصدر الحقيقة المحلي)
+     2. `BACKUP_KEYS` في `index.html` (لضمان النسخ الاحتياطي والاستعادة)
+     3. `installSyncStorageHook()` + `syncCloudNow()` (Delta + Tombstones) و `api/sync.php`
+     4. `wipeLocalWorkspaceForSignOut()` في `index.html` (لمنع تسرب البيانات بين الحسابات على نفس الجهاز)
+     5. `handle_delete_account()` في `api/auth.php` (حذف كامل لبيانات المستخدم عند حذف الحساب).
+   - **قاعدة الإنتاج (لا بيانات وهمية):** القوالب الافتراضية (`DEFAULT_GOALS`, `DEFAULT_ROUTINES`, `DEFAULT_FOOD_LIBRARY`) متاحة كبداية نظيفة، لكن **ممنوع حقن سجلات تمارين أو وجبات وهمية** لمستخدم جديد حتى لا تتزامن إلى MySQL كبيانات حقيقية.
+4. **حدود بيئة المعاينة (AI Studio vs Hostinger):**
+   - معاينة AI Studio تشغّل Node.js فتختبر الواجهة الأمامية ومنطق JS الأوفلاين و Guest Mode بالكامل.
+   - حاوية AI Studio لا تحتوي على PHP أو MySQL؛ لذا فحص `php -l` والاختبار التنفيذي للباك إند (`api/*.php`) يتم عبر جهاز التطوير المحلي (إن وُجد PHP 8.3) أو GitHub Actions أو بيئة Hostinger.
+
+---
+
+## 3) معمارية Offline-First والنهج الهجين (Hybrid) + سعة التخزين والداتابيز
+
+### أ) لماذا نحافظ على Offline-First كـ نقطة قوة استراتيجية؟
+1. **بيئة الاستخدام الفعلية:** المستخدم يستعمل التطبيق في الجيم (غالباً بدرومات بشبكة ضعيفة)، المسجد، المواصلات، والطائرة. عمل المهام والأذكار والقرآن وتسجيل الـ `sets` والوجبات بدون إنترنت ميزة تنافسية حاسمة.
+2. **سرعة فورية (0ms Latency):** الإضافة والتعديل فورية محلياً مما يعطي إحساس التطبيق الأصلي (Native Feel) المطلوب لنجاح التطبيق على Google Play و Apple App Store.
+3. **متطلب عملي لـ Apple App Store (Guideline 5.1.1):** إتاحة **Guest Mode** فوري بدون إجبار المستخدم على إنشاء حساب يحمي التطبيق من رفض مراجعة Apple ويرفع معدل التثبيت والاستمرارية.
+4. **تخفيف حمل خادم Hostinger:** المزامنة المجمّعة المؤجلة (`Debounced Delta Sync` كل `1200ms`) تقلل استعلامات الخادم بأكثر من 90% مقارنةً بالكتابة المباشرة مع كل نقرة.
+
+### ب) الحقائق الرقمية للتخزين والداتابيز (الفرق بين الجهاز والسيرفر)
+- **سقف `localStorage` (~5 ميجابايت / 5 MB) — على هاتف المستخدم فقط:**
+  - هذه المساحة محلية على متصفح/جهاز المستخدم **ولا تستهلك بايت واحد من قاعدة بيانات السيرفر**.
+  - تكفي لمستخدم نشط يسجّل مهاماً وتمارين ووجبات يومياً نحو **1.5 إلى 3 سنوات**.
+  - **خطة التحصين الاستباقية قبل الاقتراب من 5 MB:** إبقاء السجلات النشطة والملخصات (`durationMinutes`, `totalVolumeKg`, `caloriesBurned`) في `localStorage`، مع أرشفة تفاصيل الـ `sets` القديمة جداً (>180 يوماً) في `IndexedDB` (`abdo-cache`) أو الاعتماد على السحابة.
+- **سقف العنصر الواحد في `api/sync.php` (`65,535` بايت / 64 KB):**
+  - أي سجل أو مفتاح `user_kv` يتجاوز 64 KB يُرفض صمتاً في الخادم.
+  - **القرار المعماري:** الإعدادات الصغيرة الثابتة فقط تذهب إلى `user_kv` (`alfaz_wellness_goals`, `alfaz_wellness_prefs`, `alfatore_theme`)؛ أما السجلات اليومية المتنامية فتعيش في جداول مستقلة (كل جلسة تمرين أو وجبة أو يوم ماء = صف مستقل بحجم 0.5–3 KB).
+- **السعة الفعلية لقاعدة بيانات MySQL على Hostinger:**
+  - متوسط استهلاك المستخدم النصي النشط: **300 KB إلى 1 MB سنوياً** (وللمستخدم المتوسط أقل من 200 KB).
+  - قاعدة بيانات Hostinger القياسية (3 GB) تستوعب عملياً **3,000 إلى 10,000+ مستخدم نشط متزامن** (وحتى 15,000–30,000 مستخدم عادي).
+  - **عنق الزجاجة الحقيقي أولاً:** عدد الاتصالات المتزامنة (Concurrent MySQL Connections) على الاستضافة المشتركة وليس مساحة القرص — وعند بلوغ بضعة آلاف مستخدم يومي تكون عوائد الاشتراكات كافية تماماً للانتقال إلى VPS.
+
+### ج) القاعدة الهجينة المعتمدة للمستقبل (Hybrid Architecture)
+- **بيانات الفرد (Offline-First):** المهام، الخطط، الصلاة، الأذكار، القرآن، اللياقة والتغذية — مصدر الحقيقة المحلي `localStorage` + مزامنة `Last-Write-Wins` عبر `updated_ms` + Tombstones.
+- **الميزات الجماعية والمدفوعات (Online-First / Server-Authoritative):** المجموعات والعائلة (`groups_org`)، القوائم المشتركة، والتحقق من اشتراكات المتاجر (Google Play Billing / Apple IAP) — تُدار مباشرة من الخادم لتجنب تضاربات التعديل الجماعي وضمان أمان التحقق من الاشتراك.
+
+---
+
+## 4) استراتيجية الاشتراكات والتحويل إلى Pro (Monetization Blueprint)
+
+- **الجاهزية التقنية الموجودة بالفعل:** جدول `entitlements` في `api/schema.sql` وحقل `authUser.tier` (`free` / `pro`) في `index.html` و `api/bootstrap.php` جاهزان بالفعل، ولن نحتاج لإعادة بناء نظام الصلاحيات عند إطلاق الاشتراكات.
+- **الفلسفة العالمية (نموذج Hevy / Strong / Todoist / TickTick):**
+  - **Offline-First لا يعطّل الاشتراكات** بل يزيد التعلق اليومي بالتطبيق وتراكم بيانات المستخدم فيه.
+  - في تطبيقات النصوص، **لا يُباع «التخزين»** كسبب رئيسي للاشتراك؛ بل تُباع **القيمة المتقدمة والتعاون والتخصيص**:
+
+| المحور | الباقة المجانية (Free) | الباقة المدفوعة (Pro) |
+|---|---|---|
+| **الاستخدام الأساسي والأوفلاين** | كامل المهام، الصلاة والأذكار والقرآن، تسجيل التمارين والوجبات والماء أوفلاين (Guest Mode) | كل مزايا المجاني |
+| **المجموعات والعائلة (`groups_org`)** | غير متاحة *(مجمّدة ومخفية حالياً عمداً لتُطلق كأولى مزايا Pro)* | إنشاء/انضمام لمجموعات عائلية أو فرق، مهام مشتركة، خطط وتحديات جماعية |
+| **المزامنة السحابية وتعدد الأجهزة** | جهاز واحد (أو مزامنة أساسية محدودة) | مزامنة سحابية فورية غير محدودة عبر كل الأجهزة (Android / iOS / Web) |
+| **قوالب وروتينات التمارين** | حد 3–4 روتينات مخصصة + القوالب الأساسية | روتينات غير محدودة + برامج تدريبية جاهزة متقدمة (رمضان، تنشيف، تضخيم) |
+| **التحليلات وسجل التقدم (Analytics)** | التتبع اليومي + ملخص آخر 30–90 يوماً | سجل تاريخي غير محدود + رسوم تطور الأوزان (PRs / Volume) ومتوسطات التغذية الشهرية/السنوية |
+| **الثيمات والتخصيص (Phase 6)** | الوضع الفاتح والداكن + الثيم الكلاسيكي | مكتبة ثيمات لونية احترافية (فاتح وداكن لكل ثيم) + تخصيصات وتنبيهات متقدمة |
+
+---
+
+## 5) خارطة التنفيذ الحالية والمراحل المعتمدة (Active Roadmap)
+
+### وحدة التمارين اليومية وأهداف التغذية (`#wellness-view`) + الثيمات المتعددة
+- [x] **المرحلة 1 — طبقة MySQL + PHP (`api/schema.sql`, `api/bootstrap.php`, `api/sync.php`, `api/auth.php`, `tools/test_auth_sync.py`)** ✓ *(2026-12-20)*
+  - إضافة الجداول الـ 5 (`user_workout_routines`, `user_workout_logs`, `user_meal_entries`, `user_water_logs`, `user_custom_foods`) مع حفظ تفاصيل الـ `sets` كاملة.
+  - تحديث `abdo_ensure_schema()` للترقية التلقائية الآمنة على Hostinger.
+  - توسيع `api/sync.php` بالتحقق والـ clamping وخريطة الـ Tombstones للـ 8 أنواع + السماح بـ `alfaz_wellness_goals`, `alfaz_wellness_prefs`, و **`alfatore_theme`** + حفظ وتطهير الحقول العربية (`nameAr`, `muscleGroupAr`, `descriptionAr`, `servingLabelAr`) + حماية الـ `exercises` على السيرفر من المسح عند وصول سجل مؤرشف محلياً (`setsArchived`).
+  - تحديث `handle_delete_account()` لحذف الجداول الـ 5 داخل Transaction.
+- [x] **صيانة فورية + تحصين المراجعة الثانية للمرحلتين 1 و2:** ✓ *(2026-12-20)*
+  - إصلاح الـ mocks الناقصة في الاختبارين القدامى بـ `tools/test_auth_sync.py` (`stopVoiceRecording`, `syncInstallButtonVisibility`, `syncSearchClutterVisibility`، وتضمين `localIsoStamp`/`appLaunchUrl`/`timingsForDayOffset` في اختبار Push).
+  - إصلاح النقاط الـ 7 المكتشفة في المراجعة الثانية: إضافة `abdo_wlog_sets_` إلى `CACHE_PREFIXES` (لتُحفظ الجولات المؤرشفة في IndexedDB فعلياً وتُحذف عند حذف السجل أو الخروج/تبديل الحساب)، مسح المفاتيح الـ 7 والكاش المؤرشف في `adoptAuthSession()` عند تبديل الحساب، منع القوالب الافتراضية غير المعدّلة (`isUnmodifiedDefaultRoutine`) من الكتابة فوق تعديلات السيرفر، منع الأرشفة المحلية (>180 يوماً) من إعادة رفع `exercises: []` للسيرفر، تضمين التمارين والوجبات في `updateBackupHint()`، إعادة تحميل التبويب النائم في `visibilitychange`، واستثناء `node_modules/` و`server.js` من فحص التكرار في `tools/gates.py`.
+- [x] **المرحلة 2 — التخزين الأوفلاين والنسخ الاحتياطي والمزامنة (`index.html`, `tools/test_auth_sync.py`):** ✓ *(2026-12-20)*
+  - القوالب الافتراضية (`DEFAULT_WELLNESS_GOALS`, `DEFAULT_WORKOUT_ROUTINES`, `DEFAULT_FOOD_LIBRARY` ثنائية اللغة، بدون بيانات وهمية) + المفاتيح الـ 7 + `BACKUP_KEYS` (`schema: 5`) + أرشفة تفاصيل الـ `sets` الأقدم من 180 يوماً إلى IndexedDB (`abdo-cache`) + ربط `installSyncStorageHook()` و `syncCloudNow()` و `wipeLocalWorkspaceForSignOut()` + اختبارات آلية شاملة في `tools/test_auth_sync.py`.
+- [x] **المرحلة 3 — محرك التواريخ والصيام ومواقيت الصلاة (`index.html`, `tools/test_planner_time.py`):** ✓ *(2026-12-20)*
+  - تشديد `isoToDay()` لرفض التواريخ المستحيلة (`2026-02-29`/`2026-02-30` مع قبول `2028-02-29` الكبيسة) + ترقية `loadHijriMonth()` للتخزين في `abdo-cache` (`alfaz_hijri_` مضاف إلى `CACHE_PREFIXES`) وعدم تخزين `{}` عند انقطاع الإنترنت.
+  - محرك هجري أوفلاين (`computeHijriDateOffline` بـ `islamic-umalqura` مع سلسلة fallback حتى الحساب الجدولي `computeHijriTabular` + معامل `hijriOffset` للرؤية ±1 يوم) + محرك الصيام (`getFastingContext` بأولوية قصوى للأيام المحرّمة: `1 شوال` و`10–13 ذو الحجة` + تجاوز اليوم الواحد `alfaz_fasting_dismissed_date` + عبور منتصف الليل `getFastingTimingStatus`).
+  - ربط الـ 6 `scheduleSlot` بمواقيت الصلاة (`resolveScheduleSlotWindow`) مع بدائل آمنة عند غياب المواقيت + دوال `addDaysIso`, `weekdayOfIso`, `getDateStripDays`, `getWeekRangeForIso`, `getScheduledRoutinesForIso`, `computeWorkoutStreak`, `summarizeDayWellness`, `summarizeWeekWorkouts` + اجتياز `43/43` اختباراً في `tools/test_planner_time.py` عبر 5 مناطق زمنية صعبة (`215/215`).
+- [x] **الطبقة 1 (مسار التأسيس قبل اللايف) — تحصين الحفظ والاستعادة + توحيد سهولة التنقل (`index.html`, `tools/test_auth_sync.py`, `SKILL.md`):** ✓ *(2026-12-20)*
+  - إعادة دمج تفاصيل الجولات المؤرشفة (>180 يوماً) من `abdo-cache` داخل `buildBackupPayload()` عند التصدير دون المساس بـ `localStorage` + بديل `navigator.share` للمشاركة على iOS/WebView.
+  - مسح كامل لمفاتيح `BACKUP_KEYS` القديمة ومسودات الجلسات والـ tombstones وكاش الجولات قبل كتابة النسخة المستعادة في `applyRestoredBackupPayload()` + حل صدام السحابة برفع `updated_ms` وتحديث `alfaz_sync_kv_meta` وتصفير `alfaz_sync_fp` وتفعيل `alfaz_sync_pending`.
+  - استبدال `window.confirm` ببطاقة تأكيد داخل `#backup-modal` تعرض العدادات الفعلية (مع إظهار التمارين والوجبات بذكاء عند وجودها فقط).
+  - توحيد `#sidebar` و `#bottom-nav` (إضافة **المخطط `Planner`** للـ Sidebar) + إعادة `#app-main.scrollTop = 0` عند تغيير الشاشة + إغلاق `#sidebar` أولاً عند زر الرجوع (`popstate`) + تأمين `min-width: 0` و`text-overflow: ellipsis` لأزرار الشريط السفلي.
+  - إضافة القسم 10 في `SKILL.md` (المهارات التخصصية الـ 6) والبند الإلزامي لقراءة `SKILL.md` + `AGENTS.md` + `project-draft.md` في بداية كل جلسة.
+- [x] **الطبقة 2 (المسار الحالي — قبل الرفع اللايف) — تأسيس معمارية تعدد اللغات (`Multi-Language Foundation` + بيلاروسيا `BY` ودول رابطة الدول المستقلة):** ✓ *(2026-12-20)*
+  - بناء سجل لغات مركزي (`SUPPORTED_LANGS`, `LANG_META`, `PRAYER_NAMES_BY_LANG`, `HIJRI_MONTHS_BY_LANG`, `normalizeLang`, `getAppLocale`, `getSpeechLocale`, `getTtsLocale`, `isRtlLang`, `tr`, `pickLangText`, `getPrayerName`, `getHijriMonthName`, `getCountryName`).
+  - استبدال جميع المواضع الثنائية (`currentLang === 'ar'`) في `index.html` (المواقيت، الساعة، الغفوة، الأذان، المكتبة، الختمة، المصحف، المخطط، المناسبات، المحرك الهجري الأوفلاين، المزامنة السحابية) مع 21 مفتاحاً جديداً في `i18n` (EN=AR) ودعم الترجمة الفورية للأشهر الهجرية المخزنة مؤقتاً عند تبديل اللغة.
+  - إضافة بيانات **بيلاروسيا (`BY` / `Europe/Minsk` — أولوية عالية للمالك)** وروسيا (`RU`) وكازاخستان (`KZ`) وأوزبكستان (`UZ`) وقيرغيزستان (`KG`) وأذربيجان (`AZ`) في `COUNTRY_TZ` و `COUNTRY_NAMES` (بثلاث لغات لـ 25 دولة) و `NATIONAL_HOLIDAYS` (بثلاث لغات) + تعريب وترويس `ISLAMIC_OCCASIONS` و `PLAN_CATEGORIES` + تغطية كاملة بالاختبارات في `tools/test_auth_sync.py` و `tools/test_planner_time.py`.
+- [x] **الخطوة 2-أ (المكتبة والموسوعة الخاصة — قبل الروسية واللايف) — موسوعة الأذكار والأدعية الثلاثية الخاصة بالتطبيق (`data/adhkar-catalog.js`, `index.html`, `sw.js`, `SKILL.md`):** ✓ *(2026-12-20)*
+  - توثيق ملف طريقة تفكير المؤسس ومبدأ **أولوية البيانات الخاصة وحقوق الملكية + مسار الفحص والتوسعة عبر NotebookLM** في القسم 11 من `SKILL.md`.
+  - إنشاء ملف البيانات الخاص والمستقل `data/adhkar-catalog.js` بـ **112 ذكراً ودعاءً وهدف عبادة موثّقاً** بـ 3 لغات (`EN / AR / RU`) مع التخريج الموثّق لكل عنصر (`source_en/ar/ru`) وحفظ جميع المعرّفات الـ 20 القديمة (`m1..m5`, `e1..e5`, `d1..d5`, `q1..q5`) لحماية مهام المستخدمين الحالية:
+    - الصباح (18)، المساء (18)، بعد الصلاة (10)، النوم والاستيقاظ (12)، أدعية يومية ومواقف الحياة (44: السفر، الركوب، الخروج والدخول، المسجد، الاستخارة، تيسير الأمور، قضاء الدين، الكرب، الرزق، الشفاء، الطعام، الإفطار، المطر، العلم، الوالدين...)، القرآن والعبادات (10).
+  - إضافة التبويبين العالميين الجديدين (**بعد الصلاة** + **النوم والاستيقاظ**) في شاشة المكتبة ونافذة الذكر المخصص + عرض التخريج الموثّق وعداد النتائج + إصلاح خطأ قديم في `finishDhikrReading()` + إضافة `data/adhkar-catalog.js` إلى `CORE` في `sw.js` وتغطيتها آلياً في `tools/test_auth_sync.py`.
+- [x] **الخطوة 2-ب (العداد التفاعلي والمسبحة الحرة — قبل الطبقة 3) — العداد الدائري التفاعلي + التنقل المتسلسل + المسبحة الحرة (`index.html`, `api/sync.php`, `tools/test_auth_sync.py`):** ✓ *(2026-12-20)*
+  - عداد دائري تفاعلي كبير ومريح للإبهام داخل `#dhikr-reader-modal` (حلقة تقدم SVG، اهتزاز خفيف عند كل نقرة ومميز عند الإتمام، تصفير، مزامنة لحظية مع عداد المهمة وإتمامها تلقائياً عند بلوغ الهدف، وزر **السابق / التالي** للتنقل المتسلسل داخل نفس القسم دون الخروج).
+  - نافذة **المسبحة الحرة (`#tasbih-modal`)** من ترويسة المكتبة (8 أذكار جاهزة بـ 3 لغات + أهداف 33 / 100 / 1000 / مفتوح + حلقة تقدم + إحصاءات اليوم والإجمالي مع تصفير يومي آمن عبر `getTodayString()` + شارة عد اليوم على زر المسبحة + دعم زر الرجوع `popstate`).
+  - تطبيق دورة حياة البيانات الخماسية كاملةً على `alfaz_tasbih_stats`: التخزين المحلي `localStorage` + `BACKUP_KEYS` + `SYNC_KV_KEYS` وتطهير السيرفر في `api/sync.php` + المسح الكامل عند الخروج وتبديل الحساب + الحذف التلقائي ضمن `user_kv` عند حذف الحساب + اختبارات آلية في `tools/test_auth_sync.py`.
+- [x] **الخطوة 2-ج (تنظيف وتدقيق تجربة الموبايل قبل الطبقة 3 — بناءً على الفحص الميداني للمؤسس):** ✓ *(2026-12-20)*
+  - إصلاح تمدد القوائم المنسدلة وخروج زر «تجربة» خارج نافذة `#audio-studio-modal` على الهواتف (`min-w-0 w-full truncate` + `flex-shrink-0` + إغلاق بالخلفية + أهداف لمس 44px).
+  - إزالة تكرار الأقسام الأربعة في `#sidebar` على الموبايل (`hidden md:block`) لتحويل الدرج الجانبي إلى درج «الحساب والإعدادات والأدوات» بصفوف هادئة منظمة بأيقونات واضحة مع إبقاء التنقل الكامل على الحاسوب.
+  - ترقية تجربة النسخ الاحتياطي والاستعادة إلى صيغة `.abdo` الخاصة بالتطبيق (مع فتح قائمة المشاركة الأصلية على الهواتف ودعم استعادة `.abdo` و `.json` القديمة)، إزالة السطر التقني الخاص بالكاش، إبقاء واجهة «يومي» نظيفة تماماً في أول زيارة، إضافة رابط استعادة النسخة للمستخدمين الضيوف داخل نافذة تسجيل الدخول (`login` فقط)، وبناء كاشف ذكي يفرّق بين إنشاء حساب جديد (`verify_email` / `is_new_user: true` في `api/auth.php`) وبين تسجيل دخول لاحق على جهاز جديد فارغ.
+  - إنشاء الملف المستقل `/UX_USER_JOURNEY.md` لتوثيق رحلة المستخدم من الألف للياء وسيناريوهات الفيديوهات التعريفية والتسويقية + توثيق فلسفة الابتكار فوق المعيار والتدقيق الشامل في القسم 11.7 من `SKILL.md`.
+  - تطوير تجربة التثبيت الذكي عبر الأنظمة (`#top-install-pill` يظهر فقط داخل المتصفح ويختفي تلقائياً في وضع التطبيق المثبّت + نافذة `#install-guide-modal` التفاعلية بدعم 4 أوضاع: دليل 3 خطوات مرئي لآيفون سفاري، كاشف متصفحات واتساب/فيسبوك الداخلية، نافذة تهنئة وإرشاد فتح الأيقونة من الشاشة الرئيسية بعد التثبيت على أندرويد، وإضافة `"id": "./"` في `manifest.json`).
+- [x] **الطبقة 3 (مكتملة — جاهزة لفحص المؤسس قبل الرفع اللايف بـ 3 لغات) — اللغة الروسية الكاملة (`ru`) + ترقية `gates.py` + إصدار `v67`:** ✓ *(2026-12-20)*
+  - إضافة `🇷🇺 Русский` في `#lang-select` وترجمة كافة مفاتيح `const i18n` (400 مفتاح بـ 3 لغات) + قوالب اللياقة والأطعمة والوجبات الافتراضية (`DEFAULT_WORKOUT_ROUTINES`, `DEFAULT_FOOD_LIBRARY`, `mealSlots`) + دعم الإدخال الطبيعي للتواريخ والأوقات بالروسية (`сегодня`, `завтра`, `послезавтра`, `на следующей неделе`, أيام الأسبوع، `в HH:MM`, `утром/вечером/в полдень/в полночь`, `через N мин/час/полчаса`).
+  - تحديث الخادم والإشعارات: قبول `'ru'` في `api/auth.php` (`abdo_clean_lang`) و`api/sync.php` (`alfatore_lang`) + رسائل التحقق وإعادة تعيين كلمة المرور بالروسية في `api/smtp.php` + تعريب وترويس إشعارات الصلاة في `push/client.js`.
+  - ترقية `tools/gates.py` لفرض تطابق **`EN = AR = RU`** وتطابق كل `{placeholder}` آلياً عبر Node + إضافة جناح اختبار `check_russian_layer3()` في `tools/test_auth_sync.py` + تحديث `AGENTS.md` و`UX_USER_JOURNEY.md` + رفع `sw.js` و `index.html` إلى `v67`.
+- [ ] **المرحلة 4 *(مُعلّقة مؤقتاً لحين إطلاق النسخة اللايف باللغات الثلاث)* — واجهة `#wellness-view`: Overview + Workouts + `LiveWorkoutSession` + `RoutineEditorModal` (`index.html`):**
+  - تُبنى من أول يوم باللغات الثلاث (`EN / AR / RU`) على معمارية تعدد اللغات الجديدة + **معيار عبده للتنقل السفلي الواسع بـ 4 أزرار (قرار المالك المعتمد — الخيار الثاني):** الإبقاء على **4 أزرار واسعة ومريحة فقط في `#bottom-nav`** (`يومي` · `الصلاة` · `المكتبة` · `الرياضة`) مع دمج «يومي» و«المخطط» تحت تبويب «يومي» عبر مفتاح تبديل علوي أنيق (`يومي | المخطط`) بحيث يظل الوصول للشاشة الرئيسية بضغطة إبهام واحدة على أندرويد وآيفون دون ازدحام 5 أزرار + `DateStrip` و `RadialRing` + بطاقة الصيام الذكية + تسجيل الـ `sets` كاملة (مع مسودة استرجاع محلية ومؤقت راحة wall-clock) + محرر الروتين + RTL و `dark:`.
+- [ ] **المرحلة 5 — واجهة Nutrition + `LogMealModal` + Water + Goals + رفع الإصدار التالي (`index.html`, `sw.js`):**
+  - تتبع السعرات والماكروز والماء (بمسميات الإفطار/السحور في وضع الصيام) + مكتبة الأطعمة الافتراضية والمخصصة + تعديل الأهداف + تمرير جميع بوابات الفحص.
+- [ ] **المرحلة 6 — نظام الثيمات المتعددة (Multi-Theme System):**
+  - إتاحة عدة ثيمات لونية مختارة فوق نظام `alfatore_darkmode` (كل ثيم يعمل بنسخة فاتحة وداكنة) عبر متغيرات CSS و `data-theme` ومزامنتها عبر `alfatore_theme` المحجوز سحابياً، مع قابلية تخصيص بعض الثيمات لباقة **Pro**.
+- [ ] **المرحلة 7 — تجهيز الإطلاق على Google Play & Apple App Store + تفعيل باقة Pro و `groups_org`:**
+  - تغليف Capacitor/TWA، ربط بوابات الاشتراكات (Google Play Billing / Apple IAP) بجدول `entitlements`، وتفعيل المجموعات (`groups_org`) بنمط Online-First.
+
+---
+
+## 6) نقطة الاستئناف الفورية (Handoff Snapshot)
+
+- **الحالة الحالية (`v67`):** المراحل **1 و 2 و 3** + **الطبقة 1** + **الطبقة 2 (تعدد اللغات + بيلاروسيا `BY` وCIS)** + **الخطوة 2-أ (موسوعة 112 ذكراً ودعاءً ثلاثية اللغة)** + **الخطوة 2-ب (العداد التفاعلي الدائري + التنقل المتسلسل + المسبحة الحرة بـ 5 نقاط بيانات)** + **الخطوة 2-ج (تدقيق الموبايل والتثبيت الذكي والنسخ `.abdo`)** + **الطبقة 3 (اللغة الروسية الكاملة `ru` + رسائل SMTP وإشعارات Push بالروسية + بوابة `EN = AR = RU` + إصدار `v67`)** مكتملة ومثبتة بالاختبارات الآلية، وفي انتظار **الفحص اليدوي للمؤسس (أندرويد + آيفون + حاسوب)** قبل أي رفع لايف.
+- **الدوال والمتغيرات الجاهزة للاستدعاء مباشرةً في المراحل القادمة (داخل `index.html` و `data/adhkar-catalog.js`):**
+  - **الموسوعة والعداد والمسبحة:** `window.ABDO_ADHKAR_CATALOG` (112 عنصراً), `GOLDEN_CATALOG`, `LIB_CAT_I18N_KEY`, `TASBIH_STATS_KEY`, `TASBIH_PRESETS`, `normalizeTasbihStats()`, `loadTasbihStats()`, `saveTasbihStats()`, `recordTasbihIncrement()`, `tapDhikrReaderCounter()`, `resetDhikrReaderCounter()`, `navigateDhikrReader()`, `openTasbihModal()`, `tapFreeTasbih()`.
+  - **تعدد اللغات:** `SUPPORTED_LANGS`, `LANG_META`, `PRAYER_NAMES_BY_LANG`, `HIJRI_MONTHS_BY_LANG`, `normalizeLang()`, `getLangMeta()`, `getAppLocale()`, `getSpeechLocale()`, `getTtsLocale()`, `isRtlLang()`, `tr()`, `pickLangText()`, `getPrayerName()`, `getHijriMonthName()`, `getCountryName()`.
+  - **الحفظ والاستعادة:** `buildBackupPayload()`, `applyRestoredBackupPayload(payload, nowMs)`, `exportBackup()`, `confirmRestoreBackup()`, `cancelPendingRestore()`.
+  - **اللياقة (جاهزة عند العودة للمرحلة 4):** `workoutRoutines`, `workoutLogs`, `mealEntries`, `waterLogs`, `customFoods`, `wellnessGoals`, `wellnessPrefs`, `DEFAULT_FOOD_LIBRARY`, `persist*()`, `getWaterForDate()`, `setWaterForDate()`, `deleteWellnessItem()`, `addDaysIso`, `weekdayOfIso`, `getDateStripDays`, `getWeekRangeForIso`, `getHijriDateForIso`, `computeHijriDateOffline`, `getFastingContext`, `getFastingTimingStatus`, `setFastingDismissedDate`, `resolveScheduleSlotWindow`, `getScheduledRoutinesForIso`, `computeWorkoutStreak`, `summarizeDayWellness`, `summarizeWeekWorkouts`.
+- **الخطوة التالية المباشرة:** بعد اعتماد المؤسس لفحص `v67` والرفع اللايف باللغات الثلاث (`EN / AR / RU`) ← العودة إلى **المرحلة 4 — بناء واجهة اللياقة (`#wellness-view`) + تطبيق معيار عبده للتنقل السفلي الواسع بـ 4 أزرار (`يومي | المخطط` في التبويب الأول + `الصلاة` + `المكتبة` + `الرياضة`)** بثلاث لغات من اليوم الأول.
+- **قواعد العمل والتواصل المعتمدة مع المالك:**
+  - قراءة `SKILL.md` (بما فيه القسم 10 و 11) و `AGENTS.md` و `project-draft.md` في بداية كل جلسة قبل أي تحليل أو اقتراح.
+  - بدون مجاملات؛ صراحة تقنية كاملة وشفافية فورية عند أي خطأ أو حدّ تقني.
+  - ردود عربية صافية تماماً في الشات دون خلط كلمات إنجليزية داخل نفس السطر (مع توثيق التفاصيل الكاملة هنا في `project-draft.md`).
+  - عدم إنشاء أو تعديل أو حذف أي ملف دون إذن صريح، والعمل طبقة بطبقة مع مراجعة استباقية قبل كل طبقة.
+  - ملفات معاينة AI Studio المؤقتة (`package.json`, `server.js`, `node_modules/`) للمعاينة المحلية فقط ولا تُرفع إلى Hostinger أو `main` الإنتاجي.
+
+---
+
+---
+
+# Historical Archive (2026-07 / 2026-08 — Pre-v55 Supabase Era)
+
+> **تنبيه أرشيفي:** القسم التالي هو المسودة التاريخية المبكرة قبل الترحيل في الإصدار `v55` من Supabase/GitHub Pages إلى Hostinger PHP 8.3 + MySQL (`abdoapp.com`). مُحتفظ به كسجل تاريخي فقط ولا يُعتمد في القرارات التقنية الحالية (المرجع المعتمد هو القسم العلوي + `AGENTS.md`).
 
 ## Where We Started
 - Personal Islamic task/prayer/Qibla PWA

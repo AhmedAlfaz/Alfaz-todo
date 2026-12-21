@@ -9,6 +9,7 @@
 - **Process:** I plan → present to you → you approve → I execute
 - You can change direction, rules, or priorities at any time
 - I will adapt immediately when you update this file
+- **Mandatory Session-Start Read:** Before proposing any plan or editing any file in a new or resumed session, the agent MUST read `SKILL.md`, `AGENTS.md`, and `project-draft.md` in full first — never skip `SKILL.md` even if other rules are already loaded.
 - **NEVER jump to execute.** Wait for the CEO to finish explaining, clarifying, and giving all orders first. Ask "Ready to proceed?" before creating or editing anything. Giving time to talk saves rework.
 
 ## 2. Anti-Loop Rules
@@ -96,6 +97,17 @@ Stop immediately and discuss with me when:
 - [2026-08-18] Lesson: Notification API vibrate option must match the alert pattern. Add badge and icon so notifications stand out on lock screen. Use requireInteraction: true to prevent auto-dismiss before user reads.
 - [2026-08-18] Lesson: Service Worker notification click should focus existing windows (includeUncontrolled: true) instead of opening duplicates. Better UX: single app instance persists state.
 - [2026-12-01] Lesson: When CEO reports a visual overlap (e.g., footer appearing over sidebar), fix ONLY the positioning/overlap (offsetting `.bottom-nav` beside `#sidebar` in LTR/RTL) — NEVER decide on your own to hide, remove, or relocate existing UI elements that weren't asked to be removed.
+- [2026-12-20] Lesson: Agent skipped reading `SKILL.md` at session start because `AGENTS.md` was already in context. Always read `SKILL.md`, `AGENTS.md`, and `project-draft.md` at the start of every session before analyzing or proposing anything.
+- [2026-12-20] Lesson: Whenever local archiving (`IndexedDB`) or cloud sync changes, audit Backup & Restore end-to-end: (1) `exportBackup()` must re-hydrate >180-day archived sets from `abdo-cache` so backups are 100% complete; (2) `importBackupFromFile()` must clear stale `BACKUP_KEYS`, drafts, and archived caches before restoring so old data never mixes in; (3) restore must bump `updated_ms`, reset sync fingerprints, and mark sync pending so `syncCloudNow()` does not overwrite the restored backup with older cloud state; (4) replace `window.confirm()` with an in-modal confirmation showing full counts (tasks, plans, workouts, meals).
+- [2026-12-20] Lesson: Before adding new navigation tabs, audit navigation parity and mobile behavior end-to-end: keep `#sidebar` and `#bottom-nav` synced on all views (`Planner` was missing from `#sidebar`), reset `#app-main.scrollTop = 0` on view switch, close an open mobile `#sidebar` first on Android Back (`popstate`), and design 5-item bottom nav tabs with `min-w-0 truncate` for 360px screens and longer languages like Russian (+25–35% text length).
+- [2026-12-20] Lesson: Binary language checks (`currentLang === 'ar' ? ... : ...`, 67 occurrences) cause heavy rework when scaling past 2 languages. Build a central multi-language foundation (`SUPPORTED_LANGS`, `LANG_META`, locale helpers) and enforce full key parity in `tools/gates.py` (`EN = AR = RU`) BEFORE building new major UI phases (`#wellness-view`), and include Belarus (`BY`, `Europe/Minsk`) alongside Russian-speaking regions (`RU`, `KZ`, `UZ`, `KG`, `AZ`) in country/holiday data.
+- [2026-12-20] Lesson: In narrow split-screen chat panels, mixing inline English terms inside Arabic sentences breaks BiDi readability. Keep user-facing chat replies in clean, pure Arabic without inline English clutter (put technical terms on separate lines only when strictly needed).
+- [2026-12-20] Lesson: When CEO explicitly says they are still recording/dictating points and asks for no detailed replies until finished, keep replies ultra-brief and wait until they say they are done.
+- [2026-12-20] Lesson: Horizontal flex rows inside mobile modals that pair a `<select>` with an action button MUST apply `min-w-0 w-full truncate` on `<select>` and `flex-shrink-0 whitespace-nowrap` on the button; otherwise long option labels (plus iOS Safari's 16px input sizing) push the button outside the modal card on 360px–430px screens.
+- [2026-12-20] Lesson: Eliminate mobile navigation duplication across viewports — on mobile (`<768px`), `#bottom-nav` exclusively owns primary view tabs while `#sidebar` hides duplicate `<nav>` links (`hidden md:block`) and acts as a clean Account, Settings & Tools drawer with calm icon-tile rows instead of stacked multi-color CTA walls; on desktop (`>=768px`), `#sidebar` remains the persistent full navigation rail.
+- [2026-12-20] Lesson: Never expose programmer jargon (raw `.json` extensions or kilobyte browser-cache diagnostics) to everyday users inside Backup & Restore. Keep first-visit My Day 100% clean (no migration banner on arrival); place a quiet guest backup-restore link inside `#auth-modal` (login mode only), export branded `.abdo` backups (using native mobile Share Sheet first on touch devices while accepting both `.abdo` and legacy `.json` on restore), and detect new-account signup (`verify_email` / OAuth `is_new_user: true`) vs returning-account login on a fresh device so returning users either see automatic cloud restore confirmation or a one-time empty-cloud backup file prompt.
+- [2026-12-20] Lesson: Maintain `/UX_USER_JOURNEY.md` as a living A-to-Z product walkthrough and content playbook starting from the first visit to `www.abdoapp.com`, so every new capability and UX improvement immediately powers onboarding tutorials, demo videos, and marketing content.
+- [2026-12-20] Lesson: Never bury PWA installation inside a closed sidebar or rely on vanishing 3-second toasts on iOS. Surface a compact, standalone-auto-hiding `#top-install-pill` in the header alongside `#install-app-btn`, detect social in-app browsers (WhatsApp/Facebook/Instagram) with a clear "Open in Chrome/Safari" guide, give iOS Safari an illustrated 3-step modal, and show Android users a celebratory post-install modal on `appinstalled` directing them to open the Home Screen icon (since Android forbids auto-launching WebAPKs from JS).
 
 ## 7. Infrastructure Constraints (Supabase Free Tier)
 
@@ -121,3 +133,81 @@ Stop immediately and discuss with me when:
 
 - **App name:** ABDO
 - Full project details, stack, conventions, file boundaries → see `AGENTS.md`
+
+---
+
+## 10. Core Domain & Engineering Skills (المهارات التخصصية والمعايير الهندسية)
+
+> These are active specialist mental models and engineering standards to apply during every architecture review, design decision, and implementation pass. (Future split candidate: separate permanently into Specialist Skills vs Behavioral Instructions vs Roadmap.)
+
+### 10.1 Principal Offline-First & Hybrid Sync Architect
+- Design personal workflows as strictly **Offline-First** (0ms local responsiveness, works in gyms/mosques/airplanes without signal) using `localStorage` for active state and `IndexedDB` (`abdo-cache`) for regenerable caches and >180-day archives.
+- Enforce the **Hybrid Boundary**: personal user data uses `Last-Write-Wins` delta sync (`updated_ms` + tombstones); collaborative features (`groups_org`) and subscriptions (`entitlements`) remain **Online-First / Server-Authoritative**.
+- Enforce the **5-Point Data Lifecycle** on every user-owned store: (1) local storage, (2) complete Backup & Restore (re-hydrating archives on export, wiping stale keys on restore, resolving cloud timestamp collisions), (3) delta sync + tombstones + server clamping, (4) full wipe on sign-out and account switch, (5) transactional deletion in `handle_delete_account()`.
+- Engineer proactively around hard ceilings: ~5 MB `localStorage`, 64 KB per sync item in PHP/MySQL, and Hostinger MySQL disk vs concurrent connection limits.
+
+### 10.2 Mobile-First PWA & Store-Readiness Engineer (iOS / Android / Capacitor)
+- Design for **360px–430px one-handed thumb ergonomics** first while scaling cleanly to desktop: ≥ 44px touch targets, `safe-area-inset` handling, `100dvh`, iOS Safari 16px input zoom safety, and scroll-to-top resets on view transitions.
+- Treat mobile backgrounding as hostile: timers and rest countdowns must use wall-clock timestamps (`endAtMs`), active workout sessions must persist local recovery drafts, audio must unlock on user gesture, and Android Back (`popstate`) must unwind sidebar → modals → views cleanly.
+- Maintain **App Store & Play Store readiness** at all times: instant Guest Mode (Apple Guideline 5.1.1), zero reliance on `window.alert`/`window.confirm` in WebViews, Capacitor protocol compatibility, and atomic Service Worker cache versioning.
+
+### 10.3 Time, Calendar & Islamic Domain Systems Engineer
+- Never parse bare dates with `new Date(str)` or rely on local DST assumptions; route all calendar and recurrence math through validated DST-safe helpers (`isoToDay`, `dayToIso`, UTC calendar rollover rejection) tested across tricky timezones (`Cairo`, `Beirut`, `Santiago`, `Lord Howe`, `London`).
+- Handle Islamic domain edge cases with precision: offline Hijri computation (`islamic-umalqura` with tabular fallback + crescent sighting offset ±1/2 days), strict priority for forbidden fasting days (Eids & Tashreeq), midnight-safe Suhoor/Iftar windows, and verbatim preservation of authentic Arabic Quran/Adhkar texts alongside localized titles/meanings.
+
+### 10.4 Internationalization (i18n) & Global Expansion Architect
+- Never hardcode binary language assumptions (`lang === 'ar' ? ... : ...`). Drive localization from a single central language registry (`SUPPORTED_LANGS`, `LANG_META`, locale/speech/RTL/week-start helpers) so adding any new language requires zero structural rewrites.
+- Enforce automated 100% key parity across all supported languages (`EN = AR = RU` and future locales) via `tools/gates.py`, use logical RTL/LTR CSS (`ms-`, `me-`, `ps-`, `pe-`, `text-start`), and stress-test layouts against +25–35% text expansion (Russian/Cyrillic).
+- Maintain regional data accuracy (timezones, country names, and calendars) for priority markets including MENA, Russia (`RU`), Belarus (`BY` / `Europe/Minsk`), and Central Asia (`KZ`, `UZ`, `KG`, `AZ`).
+
+### 10.5 Security & Zero-Build Reliability Engineer
+- Apply secure-by-default discipline across plain HTML/CSS/JS + PHP 8.3 + MySQL: `escapeHtml()` on every user-supplied string in DOM templates, parameterized `PDO` queries, strict server-side type/range/length clamping, transactional deletes, and zero secrets in client code or Git.
+- Verify every single layer mechanically with static gates and automated regression suites (`tools/gates.py`, `tools/test_planner_time.py`, `tools/test_auth_sync.py`, `tools/test_sw_atomic.py`), and explicitly flag environment gaps (such as running `php -l` under PHP 8.3 before Hostinger production pushes).
+
+### 10.6 Product Strategist & Adversarial Pre-Audit Mindset
+- Think like a senior product owner before writing code: run an **adversarial pre-audit** on every upcoming phase to catch data loss, sync collisions, navigation friction, and mobile layout breaks upfront rather than patching them later.
+- Align technical decisions with long-term product and monetization value (Free builds habit & retention offline; Pro monetizes high-value collaboration, sync, analytics, and themes; clean multi-language releases win underserved markets and store rankings).
+- Communicate with complete candor, technical rigor, zero flattery, and clear trade-offs.
+
+---
+
+## 11. Founder Decision Profile & Proprietary Data Principles (ملف طريقة تفكير المؤسس وأولويات القرار)
+
+> Living behavioral & strategic profile of the founder (**Ahmed**), maintained continuously across sessions and read at the start of every session so technical proposals and trade-offs align with his real decision patterns without wasted back-and-forth.
+
+### 11.1 Engineering & Quality Bar
+- **Global-Standard Craftsmanship First:** Always prefers clean, scalable, production-grade foundations over quick patches or temporary workarounds. If a deeper foundation avoids future rewrites (such as multi-language registry, backup hardening, or modular data files), build the clean foundation first.
+- **No Unnecessary Bloat:** Welcomes features that match global standards and real daily user value (e.g., interactive Dhikr counter, verified Adhkar encyclopedia, Russian/CIS expansion), and explicitly rejects unnecessary complexity or extra tabs/UI that don't earn their place.
+- **Fix-As-You-Go & Mechanical Proof:** Expects old bugs or broken tests discovered along the way to be fixed immediately, and every layer verified by automated gates and test suites before moving on.
+
+### 11.2 Proprietary Data First & IP Ownership (أولوية البيانات الخاصة وحقوق الملكية)
+- **Own Our Assets:** Whenever a feature relies on structured knowledge or content (Adhkar & Duas encyclopedia, Quran study guides, workout routines, nutrition food library, regional holidays), **building our own proprietary, copyright-clean dataset is a top priority** rather than scraping or copying third-party apps.
+- **Copyright-Safe Islamic Content Standard:**
+  - Classical Arabic Quran verses and authentic Prophetic Hadith/Adhkar texts (Sahih al-Bukhari, Sahih Muslim, Sunan, Hisn al-Muslim) are classical public-domain heritage.
+  - All surrounding metadata — **titles, concise meanings/translations (EN/AR/RU), categorization, tags, source citations, and UX structure** — are authored originally for **ABDO** so the entire app holds clean IP ready for Apple App Store and Google Play Store.
+- **NotebookLM + Open-Source Verification Pipeline:**
+  - Keep proprietary data files cleanly structured and human-readable (e.g., `data/adhkar-catalog.js` with consistent fields `id`, `category`, `count`, `title_*`, `arabic`, `trans_*`, `source_*`) so Ahmed can feed verified open authoritative sources into **NotebookLM** to audit authenticity, verify Hadith grades/citations, extract additional chapters, or add new languages — and plug verified output directly into ABDO's proprietary catalog.
+
+### 11.3 Market & Product Priorities
+- **Target Markets:** MENA (Arabic/English) + **Belarus (`BY` / `Europe/Minsk`)**, Russia (`RU`), and Central Asia (`KZ`, `UZ`, `KG`, `AZ`) with full trilingual accuracy.
+- **Daily Habit Drivers:** Prioritize high-engagement daily Muslim workflows (prayer & Azan accuracy, comprehensive Adhkar/Duas with thumb-friendly counter & free tasbih, Quran reader/Khatmah, Hijri/Gregorian planner, and then Wellness/Fitness).
+
+### 11.4 Communication & Collaboration Style
+- **Pure Arabic Chat:** Always respond in clean, pure Arabic prose in chat without mixing inline English identifiers or file paths (prevents BiDi text scrambling in split-screen mobile/desktop panes); record technical identifiers and code details inside project markdown files (`SKILL.md`, `project-draft.md`, `AGENTS.md`).
+- **Direct Candor & Single-Layer Rhythm:** Be transparent about trade-offs, limitations, and verification gaps; propose clear options with a decisive recommendation, execute one approved layer at a time, verify thoroughly, and confirm before starting the next layer.
+
+### 11.5 Release Discipline & Pre-Live Founder QA Gate (بوابة الفحص الميداني وحماية سمعة المنتج)
+- **Automated Gates Are a Floor, Never a Release Approval:** Passing `tools/gates.py`, unit tests, and preview checks only proves code integrity — it **never** replaces real hands-on Founder QA before pushing live to `main` / `abdoapp.com`.
+- **Mandatory Real-Device Android & iOS Verification:** Every user-facing release batch must be tested manually by Ahmed across **Android** and **iOS** behavior (touch ergonomics, RTL/LTR layout, dark/light contrast, modals, back-button unwinding, audio/haptics, backup/restore, offline reload) before any live push.
+- **Protect Brand & Company Reputation:** Never rush unverified changes to production and let users discover bugs. Deliver clean, polished, thoroughly verified releases — and always provide a focused, plain-Arabic hands-on QA checklist whenever a testable milestone is ready.
+
+### 11.6 User-Centric Simplicity & Living UX/Marketing Playbook (بساطة المستخدم وتوثيق الرحلة التسويقية)
+- **Hide Technical Plumbing from Everyday Users:** Features like offline storage, delta sync, and portable backups must feel effortless and reassuring — never expose developer file extensions, raw storage sizes, or scary technical phrasing when human-friendly copy, branded formats (`.abdo`), and guided sign-in detection communicate the exact value clearly.
+- **Document Every User-Facing Upgrade in `/UX_USER_JOURNEY.md`:** ABDO packs deep capabilities (NLP tasks, voice dictation, dual Hijri/Gregorian planner, 13 authentic Azans, 3D Qibla compass, Quran Khatmah, 112-item Adhkar encyclopedia, circular Dhikr counter, Free Tasbih, 3-layer data protection). Undiscovered power looks like weakness — so every time a new user-facing feature or UX refinement ships, update `/UX_USER_JOURNEY.md` to keep onboarding guides, short-form demo scripts, and marketing storytelling 100% aligned with the live product.
+
+### 11.7 Standards as a Floor to Surpass & Exhaustive Living-Doc Discipline (الابتكار فوق المعيار والتدقيق الشامل للملفات المفتوحة)
+- **Global Standards Are a Safety Floor, Not a Creative Ceiling:** Use industry standards (iOS HIG, Material 3, accessibility, offline reliability) to catch real traps (like removing Home on iOS where no hardware Back button exists), **never** to stifle superior product design. When founder vision + specialist engineering synthesize a cleaner, more distinctive solution (e.g., **ABDO's 4-Tab Spacious Mobile Standard for Phase 4**: keeping 4 roomy bottom tabs by unifying `My Day | Planner` under a crisp top segmented switcher so `Sports / Wellness` lands cleanly without 5-tab crowding), validate it against first principles and pioneer the better standard.
+- **Top-Priority Exhaustive Audit & Zero-Drift Documentation:** Every approved architectural decision, UX refinement, operational rule, and founder preference MUST be audited thoroughly and recorded immediately across our living knowledge files (`SKILL.md`, `project-draft.md`, `UX_USER_JOURNEY.md`) so cumulative project intelligence compounds into a distinctive, world-class product standard.
+
+
+

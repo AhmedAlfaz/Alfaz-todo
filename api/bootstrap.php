@@ -83,8 +83,9 @@ function api_db(): PDO {
 }
 
 function abdo_ensure_schema(PDO $pdo): void {
-    $check = $pdo->query("SHOW TABLES LIKE 'users'")->fetchColumn();
-    if ($check) return;
+    $hasUsers = $pdo->query("SHOW TABLES LIKE 'users'")->fetchColumn();
+    $hasWellness = $pdo->query("SHOW TABLES LIKE 'user_custom_foods'")->fetchColumn();
+    if ($hasUsers && $hasWellness) return;
     $sqlFile = __DIR__ . '/schema.sql';
     if (!is_readable($sqlFile)) return;
     $sql = file_get_contents($sqlFile);

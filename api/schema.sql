@@ -132,3 +132,62 @@ CREATE TABLE IF NOT EXISTS group_members (
   PRIMARY KEY (group_id, user_id),
   KEY idx_gm_user (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS user_workout_routines (
+  user_id BIGINT UNSIGNED NOT NULL,
+  item_id VARCHAR(64) NOT NULL,
+  category VARCHAR(16) DEFAULT NULL,
+  payload MEDIUMTEXT NOT NULL,
+  updated_ms BIGINT UNSIGNED NOT NULL,
+  deleted_at DATETIME DEFAULT NULL,
+  PRIMARY KEY (user_id, item_id),
+  KEY idx_routines_sync (user_id, updated_ms)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS user_workout_logs (
+  user_id BIGINT UNSIGNED NOT NULL,
+  item_id VARCHAR(64) NOT NULL,
+  log_date VARCHAR(10) DEFAULT NULL,
+  payload MEDIUMTEXT NOT NULL,
+  updated_ms BIGINT UNSIGNED NOT NULL,
+  deleted_at DATETIME DEFAULT NULL,
+  PRIMARY KEY (user_id, item_id),
+  KEY idx_wlogs_sync (user_id, updated_ms),
+  KEY idx_wlogs_date (user_id, log_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS user_meal_entries (
+  user_id BIGINT UNSIGNED NOT NULL,
+  item_id VARCHAR(64) NOT NULL,
+  log_date VARCHAR(10) DEFAULT NULL,
+  payload MEDIUMTEXT NOT NULL,
+  updated_ms BIGINT UNSIGNED NOT NULL,
+  deleted_at DATETIME DEFAULT NULL,
+  PRIMARY KEY (user_id, item_id),
+  KEY idx_meals_sync (user_id, updated_ms),
+  KEY idx_meals_date (user_id, log_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS user_water_logs (
+  user_id BIGINT UNSIGNED NOT NULL,
+  item_id VARCHAR(64) NOT NULL,
+  log_date VARCHAR(10) DEFAULT NULL,
+  water_ml INT UNSIGNED NOT NULL DEFAULT 0,
+  payload MEDIUMTEXT NOT NULL,
+  updated_ms BIGINT UNSIGNED NOT NULL,
+  deleted_at DATETIME DEFAULT NULL,
+  PRIMARY KEY (user_id, item_id),
+  KEY idx_water_sync (user_id, updated_ms),
+  KEY idx_water_date (user_id, log_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS user_custom_foods (
+  user_id BIGINT UNSIGNED NOT NULL,
+  item_id VARCHAR(64) NOT NULL,
+  payload MEDIUMTEXT NOT NULL,
+  updated_ms BIGINT UNSIGNED NOT NULL,
+  deleted_at DATETIME DEFAULT NULL,
+  PRIMARY KEY (user_id, item_id),
+  KEY idx_foods_sync (user_id, updated_ms)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+

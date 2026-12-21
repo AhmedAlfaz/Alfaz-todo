@@ -6,8 +6,8 @@
 // screen offline. So: required files use addAll (all-or-nothing, install fails -> the old worker
 // keeps serving and we fix the deploy), optional files are best-effort.
 
-// v66 patch: refresh core shell for standalone install-button guard
-const VERSION = 'v66';
+// v67 release: Layer 3 complete Russian (ru) UI, NLP dates, emails & EN=AR=RU parity
+const VERSION = 'v67';
 const CACHE_NAME = 'alfaz-todo-' + VERSION;
 
 self.addEventListener('message', event => {
@@ -15,7 +15,7 @@ self.addEventListener('message', event => {
     event.ports[0].postMessage({ version: VERSION });
   }
 });
-const CORE = ['.', 'index.html', 'sw.js', 'site-config.json'];
+const CORE = ['.', 'index.html', 'sw.js', 'site-config.json', 'data/adhkar-catalog.js'];
 const OPTIONAL = [
   'manifest.json',
   'brand/abdo-icon-192-wb.png',

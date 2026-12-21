@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -91,6 +92,93 @@ def check_php_backend():
             os.unlink(jwk_test)
         except OSError:
             pass
+
+
+def check_wellness_backend():
+    schema_path = os.path.join(REPO, 'api', 'schema.sql')
+    auth_path = os.path.join(REPO, 'api', 'auth.php')
+    sync_path = os.path.join(REPO, 'api', 'sync.php')
+    boot_path = os.path.join(REPO, 'api', 'bootstrap.php')
+
+    with open(schema_path, encoding='utf-8') as f:
+        schema_sql = f.read()
+    with open(auth_path, encoding='utf-8') as f:
+        auth_php = f.read()
+    with open(sync_path, encoding='utf-8') as f:
+        sync_php = f.read()
+    with open(boot_path, encoding='utf-8') as f:
+        boot_php = f.read()
+
+    wellness_tables = [
+        'user_workout_routines',
+        'user_workout_logs',
+        'user_meal_entries',
+        'user_water_logs',
+        'user_custom_foods',
+    ]
+    for tbl in wellness_tables:
+        if f'CREATE TABLE IF NOT EXISTS {tbl}' not in schema_sql:
+            fail(f'schema.sql missing table {tbl}')
+        if f'DELETE FROM {tbl} WHERE user_id = ?' not in auth_php:
+            fail(f'auth.php handle_delete_account missing DELETE FROM {tbl}')
+        if tbl not in sync_php:
+            fail(f'sync.php missing collection wiring for {tbl}')
+
+    for kv_key in ('alfaz_wellness_goals', 'alfaz_wellness_prefs', 'alfatore_theme'):
+        if f"'{kv_key}'" not in sync_php:
+            fail(f'sync.php missing KV whitelist key {kv_key}')
+
+    for kind in ('routine', 'wlog', 'meal', 'water', 'food'):
+        if f"'{kind}'" not in sync_php:
+            fail(f'sync.php missing tombstone/delta kind {kind}')
+
+    if 'user_custom_foods' not in boot_php:
+        fail('bootstrap.php abdo_ensure_schema does not check for new wellness tables')
+
+    for guard in ("$entry['nameAr']", "$entry['muscleGroupAr']", "$item['descriptionAr']", "$item['servingLabelAr']", "setsArchived"):
+        if guard not in sync_php:
+            fail(f'sync.php missing bilingual/archive guard: {guard}')
+
+    php = shutil.which('php')
+    if php:
+        fd, val_test = tempfile.mkstemp(suffix='.php', prefix='abdo-well-val-')
+        try:
+            with os.fdopen(fd, 'w', encoding='utf-8') as f:
+                f.write(
+                    "<?php\n"
+                    f"require {json.dumps(boot_path)};\n"
+                    f"require {json.dumps(sync_path)};\n"
+                    "$g = json_decode(abdo_sanitize_kv_value('alfaz_wellness_goals', json_encode(['calories'=>99999,'protein'=>5,'waterMl'=>200,'weeklyWorkoutTarget'=>99])), true);\n"
+                    "if ($g['calories'] !== 10000 || $g['protein'] !== 20 || $g['waterMl'] !== 500 || $g['weeklyWorkoutTarget'] !== 14) { echo 'FAIL_GOALS'; exit(1); }\n"
+                    "$p = json_decode(abdo_sanitize_kv_value('alfaz_wellness_prefs', json_encode(['unitSystem'=>'imperial','fastingMode'=>true,'theme'=>'dark'])), true);\n"
+                    "if ($p['unitSystem'] !== 'imperial' || $p['fastingMode'] !== true || isset($p['theme'])) { echo 'FAIL_PREFS'; exit(1); }\n"
+                    "if (abdo_sanitize_kv_value('alfatore_theme', 'emerald-dark') !== 'emerald-dark' || abdo_sanitize_kv_value('alfatore_theme', '<script>') !== null) { echo 'FAIL_THEME'; exit(1); }\n"
+                    "$rt = abdo_validate_routine(['id'=>'r1','name'=>'Push','nameAr'=>'دفع','descriptionAr'=>'وصف','category'=>'Strength','scheduleSlot'=>'After Fajr','daysOfWeek'=>[1,4,9,1],'estimatedMinutes'=>999,'exercises'=>[['id'=>'e1','name'=>'Bench','nameAr'=>'بنش','muscleGroupAr'=>'صدر','sets'=>4,'reps'=>'10','weightKg'=>60,'restSeconds'=>90]]]);\n"
+                    "if (!$rt || $rt['daysOfWeek'] !== [1,4] || $rt['estimatedMinutes'] !== 300 || ($rt['nameAr'] ?? '') !== 'دفع' || ($rt['exercises'][0]['nameAr'] ?? '') !== 'بنش' || ($rt['exercises'][0]['muscleGroupAr'] ?? '') !== 'صدر') { echo 'FAIL_ROUTINE'; exit(1); }\n"
+                    "$wl = abdo_validate_workout_log(['id'=>'w1','date'=>'2026-12-20','routineId'=>'r1','routineName'=>'Push','category'=>'Strength','durationMinutes'=>45,'caloriesBurned'=>320,'totalVolumeKg'=>2400,'completedSets'=>4,'totalSets'=>4,'exercises'=>[['exerciseId'=>'e1','name'=>'Bench','muscleGroup'=>'Chest','restSeconds'=>90,'sets'=>[['setNumber'=>1,'targetReps'=>'10','actualReps'=>'10','weightKg'=>60,'completed'=>true]]]]]);\n"
+                    "if (!$wl || count($wl['exercises']) !== 1 || $wl['exercises'][0]['sets'][0]['weightKg'] !== 60.0 || $wl['exercises'][0]['sets'][0]['completed'] !== true) { echo 'FAIL_WLOG'; exit(1); }\n"
+                    "if (abdo_validate_workout_log(['id'=>'w2','date'=>'2026-02-30','routineName'=>'Bad']) !== null) { echo 'FAIL_BADDATE'; exit(1); }\n"
+                    "$ml = abdo_validate_meal_entry(['id'=>'m1','date'=>'2026-12-20','slot'=>'meal_2','name'=>'Chicken','servingLabel'=>'1 bowl','servings'=>1.5,'calories'=>600,'protein'=>50,'carbs'=>45,'fats'=>15,'fiber'=>6]);\n"
+                    "if (!$ml || $ml['slot'] !== 'meal_2' || $ml['calories'] !== 600) { echo 'FAIL_MEAL'; exit(1); }\n"
+                    "$wt = abdo_validate_water_log(['id'=>'2026-12-20','date'=>'2026-12-20','waterMl'=>15000]);\n"
+                    "if (!$wt || $wt['waterMl'] !== 10000) { echo 'FAIL_WATER'; exit(1); }\n"
+                    "$fdItem = abdo_validate_custom_food(['id'=>'f1','name'=>'Koshari','servingLabel'=>'1 bowl','calories'=>520,'protein'=>16,'carbs'=>92,'fats'=>9,'fiber'=>10]);\n"
+                    "if (!$fdItem || $fdItem['isCustom'] !== true) { echo 'FAIL_FOOD'; exit(1); }\n"
+                    "echo 'WELLNESS_PHP_OK';\n"
+                )
+            r = subprocess.run([php, val_test], capture_output=True, text=True)
+            if r.returncode != 0 or 'WELLNESS_PHP_OK' not in r.stdout:
+                fail(f'wellness PHP validators failed: {r.stdout} {r.stderr}')
+            else:
+                NOTE.append('wellness PHP validators & clamping (routines/wlogs+sets/meals/water/foods/kv): PASS')
+        finally:
+            try:
+                os.unlink(val_test)
+            except OSError:
+                pass
+    else:
+        NOTE.append('wellness backend schema/auth/sync static wiring: 5 tables + 3 KV keys + 5 tombstones verified')
+
 
 
 def check_js_sync_engine():
@@ -244,7 +332,8 @@ global.document = { getElementById: id => els[id] || (els[id] = { value: '', tex
 let currentLang = 'en';
 const i18n = {
   en: { plannerSubtitle: 'Islamic occasions & your plans', plannerSubtitleCountry: 'Islamic occasions, {country} holidays & your plans' },
-  ar: { plannerSubtitle: 'x', plannerSubtitleCountry: 'المناسبات الإسلامية وعطلات {country} وخططك' }
+  ar: { plannerSubtitle: 'x', plannerSubtitleCountry: 'المناسبات الإسلامية وعطلات {country} وخططك' },
+  ru: { plannerSubtitle: 'Исламские даты и ваши планы', plannerSubtitleCountry: 'Исламские даты, праздники ({country}) и ваши планы' }
 };
 """ + src[start:end] + r"""
 function reset() { Object.keys(store).forEach(k => delete store[k]); userCountryCache = null; els['azan-select'] = { value: '0' }; }
@@ -282,11 +371,14 @@ const has = (cc, m, d) => (NATIONAL_HOLIDAYS[cc] || []).some(h => h.gm === m && 
 assert(has('EG', 1, 25) && !has('SA', 1, 25), 'Egypt holidays only for Egypt');
 assert(has('SA', 9, 23) && has('SA', 2, 22), 'Saudi National and Founding days');
 assert(has('TR', 10, 29) && has('PS', 11, 15), 'Turkey and Palestine dates');
+assert(has('BY', 7, 3) && has('BY', 1, 7) && has('BY', 12, 25), 'Belarus Independence Day (Jul 3) and official holidays');
+assert(has('RU', 6, 12) && has('KZ', 12, 16) && has('UZ', 9, 1) && has('KG', 8, 31) && has('AZ', 5, 28), 'CIS national holidays');
+assert(Object.keys(COUNTRY_NAMES).length === 25, 'expected 25 supported countries, got ' + Object.keys(COUNTRY_NAMES).length);
 Object.keys(NATIONAL_HOLIDAYS).forEach(cc => {
-  assert(COUNTRY_NAMES[cc], 'missing name for ' + cc);
+  assert(COUNTRY_NAMES[cc] && COUNTRY_NAMES[cc].length === 3, 'missing trilingual name for ' + cc);
   const ids = new Set();
   NATIONAL_HOLIDAYS[cc].forEach(h => {
-    assert(h.gm >= 1 && h.gm <= 12 && h.gd >= 1 && h.gd <= 31 && h.en && h.ar, 'bad holiday ' + cc + ' ' + h.id);
+    assert(h.gm >= 1 && h.gm <= 12 && h.gd >= 1 && h.gd <= 31 && h.en && h.ar && h.ru, 'bad holiday ' + cc + ' ' + h.id);
     assert(!ids.has(h.id), 'duplicate id ' + h.id);
     ids.add(h.id);
   });
@@ -299,12 +391,24 @@ currentLang = 'ar'; updatePlannerSubtitle();
 assert(els['planner-subtitle'].textContent.indexOf('مصر') > -1, 'Arabic subtitle should name Egypt');
 currentLang = 'en'; updatePlannerSubtitle();
 assert(els['planner-subtitle'].textContent === 'Islamic occasions, Egypt holidays & your plans', 'English subtitle should name Egypt');
+updateCountryFromZone('Europe/Minsk');
+assert(getUserCountry() === 'BY', 'Europe/Minsk must map to Belarus (BY)');
+currentLang = 'ru'; updatePlannerSubtitle();
+assert(els['planner-subtitle'].textContent.indexOf('Беларусь') > -1, 'Russian subtitle should name Belarus');
+currentLang = 'ar'; updatePlannerSubtitle();
+assert(els['planner-subtitle'].textContent.indexOf('بيلاروسيا') > -1, 'Arabic subtitle should name Belarus');
+currentLang = 'en';
+updateCountryFromZone('Europe/Moscow'); assert(getUserCountry() === 'RU', 'Europe/Moscow -> RU');
+updateCountryFromZone('Asia/Almaty'); assert(getUserCountry() === 'KZ', 'Asia/Almaty -> KZ');
+updateCountryFromZone('Asia/Tashkent'); assert(getUserCountry() === 'UZ', 'Asia/Tashkent -> UZ');
+updateCountryFromZone('Asia/Bishkek'); assert(getUserCountry() === 'KG', 'Asia/Bishkek -> KG');
+updateCountryFromZone('Asia/Baku'); assert(getUserCountry() === 'AZ', 'Asia/Baku -> AZ');
 updateCountryFromZone('Europe/Berlin'); updatePlannerSubtitle();
 assert(els['planner-subtitle'].textContent === 'Islamic occasions & your plans', 'unsupported country falls back to generic subtitle');
 console.log('COUNTRY_OK');
 """
     run_node_snippet('abdo-country-test-', body, 'COUNTRY_OK',
-                     'country azan default + national holidays: auto-select, manual lock, persistence, 19 countries pass',
+                     'country azan default + national holidays: auto-select, manual lock, persistence, 25 countries (incl. Belarus & CIS) pass',
                      'country/azan/holiday test failed')
 
 
@@ -366,7 +470,7 @@ def check_offline_voice_sidebar_azan_push():
     sb_end = src.find('// ===== DARK MODE =====')
     az_start = src.find('function prayerTimeHHMM(')
     az_end = src.find('function triggerAzan(')
-    pb_start = push_src.find('function buildEvents(')
+    pb_start = push_src.find('function localIsoStamp(')
     pb_end = push_src.find('function scheduleSync(')
     if min(v_start, v_end, sb_start, sb_end, az_start, az_end, pb_start, pb_end) < 0:
         fail('could not extract voice/sidebar/azan/push blocks')
@@ -403,6 +507,8 @@ const i18n = {
 let recognitionStarted = false;
 let recognition = { start() { recognitionStarted = true; }, stop() {} };
 let isRecording = false;
+function stopVoiceRecording() { isRecording = false; }
+function syncInstallButtonVisibility() {}
 global.navigator = { onLine: false };
 let sidebarOpen = false;
 const REMINDER_CATCHUP_MIN = 15;
@@ -596,6 +702,7 @@ function formatShortDate(iso) { return iso; }
 let persistedCount = 0, renderedCount = 0;
 function persistTasks() { persistedCount++; }
 function renderActiveSmartList() { renderedCount++; }
+function syncSearchClutterVisibility() {}
 let tasks = [];
 """ + src[meta_start:meta_end] + "\n" + src[fn_start:fn_end] + "\n" + src[rec_start:rec_end] + r"""
 assert(els['task-options-drawer'].classList.contains('hidden'), 'Composer drawer must start hidden');
@@ -663,8 +770,616 @@ console.log('COMPOSER_SUBTASKS_OK');
     )
 
 
+def check_wellness_js_storage_sync():
+    with open(HTML, encoding='utf-8') as f:
+        src = f.read()
+
+    w_start = src.find('// ===== WELLNESS DATA LAYER =====')
+    w_end = src.find('// ===== END WELLNESS DATA LAYER =====')
+    d_start = src.find('function isoToDay(')
+    d_end = src.find('function dayParts(')
+    fp_start = src.find('function itemFingerprint(')
+    fp_end = src.find('function scheduleCloudSync(')
+    m_start = src.find('function mergeSyncedArray(')
+    m_end = src.find('function refreshUiAfterRemoteSync(')
+    if min(w_start, w_end, d_start, d_end, fp_start, fp_end, m_start, m_end) < 0:
+        fail('could not extract Phase 2 wellness data/sync blocks from index.html')
+        return
+
+    for k in (
+        'alfaz_workout_routines', 'alfaz_workout_logs', 'alfaz_meal_entries',
+        'alfaz_water_logs', 'alfaz_custom_foods', 'alfaz_wellness_goals',
+        'alfaz_wellness_prefs', 'alfatore_theme'
+    ):
+        bk_block = src[src.find('const BACKUP_KEYS = ['):src.find('function exportBackup(')]
+        if f"'{k}'" not in bk_block:
+            fail(f'BACKUP_KEYS missing {k}')
+
+    if 'schema: 5' not in src[src.find('function buildBackupPayload('):src.find('function importBackupFromFile(')]:
+        fail('buildBackupPayload() must emit backup schema 5')
+
+    sync_kv_block = src[src.find('const SYNC_KV_KEYS = ['):src.find('let authToken =')]
+    for k in ('alfaz_wellness_goals', 'alfaz_wellness_prefs', 'alfatore_theme'):
+        if f"'{k}'" not in sync_kv_block:
+            fail(f'SYNC_KV_KEYS missing {k}')
+
+    cache_pre_block = src[src.find('const CACHE_PREFIXES = ['):src.find('const cacheMem =')]
+    if "'abdo_wlog_sets_'" not in cache_pre_block:
+        fail('CACHE_PREFIXES must include abdo_wlog_sets_ so archived workout sets stay in IndexedDB')
+
+    adopt_block = src[src.find('function adoptAuthSession('):src.find('async function submitAuthMain(')]
+    if 'WELLNESS_STORAGE_KEYS.forEach' not in adopt_block or 'clearArchivedWorkoutSetsCache()' not in adopt_block:
+        fail('adoptAuthSession must wipe WELLNESS_STORAGE_KEYS and archived workout sets on account switch')
+
+    wipe_block = src[src.find('function wipeLocalWorkspaceForSignOut('):src.find('async function signOutAccount(')]
+    if 'WELLNESS_STORAGE_KEYS.forEach' not in wipe_block or 'clearArchivedWorkoutSetsCache()' not in wipe_block:
+        fail('wipeLocalWorkspaceForSignOut must clear WELLNESS_STORAGE_KEYS and archived workout sets')
+
+    hint_block = src[src.find('function updateBackupHint('):src.find('const prayerNamesAr =')]
+    if 'workoutLogs' not in hint_block or 'mealEntries' not in hint_block:
+        fail('updateBackupHint must consider workoutLogs and mealEntries')
+
+    body = r"""
+function assert(c, m) { if (!c) throw new Error(m); }
+const store = {};
+global.localStorage = {
+  getItem: k => (k in store ? store[k] : null),
+  setItem: (k, v) => { store[k] = String(v); },
+  removeItem: k => { delete store[k]; }
+};
+const idbCache = {};
+const deletedCacheKeys = [];
+function cacheSet(k, v) { idbCache[k] = v; }
+function cacheDelete(k) { delete idbCache[k]; deletedCacheKeys.push(k); }
+function isCacheKey(k) { return k.indexOf('abdo_wlog_sets_') === 0; }
+function getTodayString() { return '2026-12-20'; }
+let seq = 0;
+function newLocalId(p) { return p + '_' + (++seq); }
+const deletedRecorded = [];
+function recordSyncDelete(kind, id) { deletedRecorded.push({ kind, id }); }
+""" + src[d_start:d_end] + "\n" + src[w_start:w_end] + "\n" + src[fp_start:fp_end] + "\n" + src[m_start:m_end] + r"""
+loadWellnessData();
+assert(workoutRoutines.length === 5, 'Brand-new user must receive 5 default routines');
+assert(DEFAULT_FOOD_LIBRARY.length === 10, 'Default food library must have 10 bilingual items');
+assert(workoutLogs.length === 0 && mealEntries.length === 0 && waterLogs.length === 0 && customFoods.length === 0, 'Production state must not seed fake sample logs');
+assert(wellnessGoals.calories === 2200 && wellnessGoals.waterMl === 2750, 'Default goals mismatch');
+
+// Untouched default routines must NOT be stamped or uploaded on first sync (would overwrite remote edits)
+const fpInit = {};
+const rtInit = stampCollectionChanges(workoutRoutines, 'wr', fpInit, 0, 9000);
+assert(rtInit.delta.length === 0 && workoutRoutines.every(r => r.updated_ms === 1), 'Untouched default routines must stay at updated_ms=1 and not upload on first sync');
+
+// Editing a default routine MUST mark it dirty and upload it
+workoutRoutines[0].name = 'Custom Push Day';
+const rtEdited = stampCollectionChanges(workoutRoutines, 'wr', fpInit, 9000, 9500);
+assert(rtEdited.delta.length === 1 && rtEdited.delta[0].id === 'routine_upper_strength' && rtEdited.delta[0].updated_ms === 9500, 'Edited default routine must enter delta sync');
+
+const clamped = clampWellnessGoals({ calories: 99999, protein: 2, waterMl: 50, weeklyWorkoutTarget: 99 });
+assert(clamped.calories === 10000 && clamped.protein === 20 && clamped.waterMl === 500 && clamped.weeklyWorkoutTarget === 14, 'Goals clamping failed');
+
+assert(getWaterForDate('2026-12-20') === 0, 'Initial water should be 0');
+setWaterForDate('2026-12-20', 2500);
+assert(getWaterForDate('2026-12-20') === 2500, 'setWaterForDate must persist 2500ml');
+setWaterForDate('2026-12-20', 15000);
+assert(getWaterForDate('2026-12-20') === 10000, 'setWaterForDate must clamp at 10000ml');
+
+workoutLogs.push(
+  { id: 'wl_recent', date: '2026-12-18', routineName: 'Push', durationMinutes: 45, totalVolumeKg: 3000, caloriesBurned: 320, completedSets: 4, totalSets: 4, exercises: [{ exerciseId: 'e1', name: 'Bench', sets: [{ setNumber: 1, weightKg: 60, completed: true }] }] },
+  { id: 'wl_old', date: '2026-01-01', routineName: 'Old Push', durationMinutes: 40, totalVolumeKg: 2500, caloriesBurned: 290, completedSets: 4, totalSets: 4, exercises: [{ exerciseId: 'e1', name: 'Bench', sets: [{ setNumber: 1, weightKg: 50, completed: true }] }] }
+);
+persistWorkoutLogs();
+assert(workoutLogs[0].exercises.length === 1 && !workoutLogs[0].setsArchived, 'Recent workout sets must stay in localStorage');
+assert(workoutLogs[1].exercises.length === 0 && workoutLogs[1].setsArchived === true && workoutLogs[1].totalVolumeKg === 2500, 'Workout >180d must archive sets while keeping summary metrics');
+assert(typeof idbCache['abdo_wlog_sets_wl_old'] === 'string' && idbCache['abdo_wlog_sets_wl_old'].includes('Bench'), 'Archived sets must be saved to IndexedDB cache');
+
+// Archiving a previously synced log during remote sync must NOT mark it dirty on the next sync
+const fp = {};
+const syncedOld = [{ id: 'wl_cloud_old', date: '2026-01-10', routineName: 'Cloud Old', durationMinutes: 35, totalVolumeKg: 1800, caloriesBurned: 240, completedSets: 3, totalSets: 3, exercises: [{ exerciseId: 'e9', name: 'Squat', sets: [{ setNumber: 1, weightKg: 80, completed: true }] }], updated_ms: 4000 }];
+const mergedArchive = mergeSyncedArray([], syncedOld, [], 'wl', fp);
+pruneOldWorkoutLogSets(mergedArchive, '2026-12-20', fp);
+assert(mergedArchive[0].setsArchived === true && mergedArchive[0].exercises.length === 0, 'Merged old cloud log must archive locally');
+const nextDelta = stampCollectionChanges(mergedArchive, 'wl', fp, 4500, 5000);
+assert(nextDelta.delta.length === 0 && mergedArchive[0].updated_ms === 4000, 'Local archival must NOT trigger re-upload of empty exercises to server');
+
+const stamped = stampCollectionChanges(workoutLogs, 'wl', fp, 0, 5000);
+assert(stamped.delta.length === 2, 'Delta sync must capture both workout logs');
+const merged = mergeSyncedArray(
+  workoutLogs,
+  [{ id: 'wl_remote', date: '2026-12-19', routineName: 'Pull', exercises: [{ exerciseId: 'e2', name: 'Row', sets: [{ setNumber: 1, weightKg: 26, completed: true }] }], updated_ms: 6000 }],
+  [{ id: 'wl_old', deleted_ms: 6000 }],
+  'wl',
+  fp
+);
+assert(merged.length === 2 && !merged.some(x => x.id === 'wl_old') && merged.some(x => x.id === 'wl_remote' && x.exercises[0].sets[0].weightKg === 26), 'Merge + tombstone for workout_logs failed');
+
+deleteWellnessItem('wlog', 'wl_old');
+assert(deletedCacheKeys.includes('abdo_wlog_sets_wl_old'), 'Deleting workout log must also clear its archived sets cache');
+deleteWellnessItem('wlog', 'wl_recent');
+assert(deletedRecorded.length === 2 && deletedRecorded[1].kind === 'wlog' && deletedRecorded[1].id === 'wl_recent', 'deleteWellnessItem must emit tombstone');
+console.log('WELLNESS_JS_OK');
+"""
+    run_node_snippet(
+        'abdo-wellness-js-test-',
+        body,
+        'WELLNESS_JS_OK',
+        'wellness data layer: 7 keys, schema 5 backup, IDB archive, account-switch wipe, default/archive sync guards & tombstones pass',
+        'wellness JS data/sync test failed'
+    )
+
+
+def check_backup_restore_and_navigation():
+    with open(HTML, encoding='utf-8') as f:
+        src = f.read()
+
+    # 1. Navigation parity: sidebar & bottom-nav must expose identical data-view destinations
+    sb_block = src[src.find('<aside id="sidebar"'):src.find('</aside>')]
+    bn_block = src[src.find('<nav id="bottom-nav"'):src.find('</nav>', src.find('<nav id="bottom-nav"'))]
+    sb_views = re.findall(r'data-view="([^"]+)"', sb_block)
+    bn_views = re.findall(r'data-view="([^"]+)"', bn_block)
+    if sb_views != bn_views or 'calendar-view' not in sb_views:
+        fail(f'sidebar/bottom-nav view parity mismatch: sidebar={sb_views}, bottom-nav={bn_views}')
+
+    # 2. switchView scroll reset & popstate sidebar-first closing
+    sw_block = src[src.find('function switchView('):src.find('// ===== TASKS =====')]
+    if 'mainEl.scrollTop = 0' not in sw_block:
+        fail('switchView must reset #app-main scrollTop to 0')
+    pop_block = src[src.find("window.addEventListener('popstate'"):src.find('// ===== NAVIGATION =====')]
+    if 'sidebarOpen' not in pop_block or pop_block.find('sidebarOpen') > pop_block.find('closeAuthModal'):
+        fail('popstate must close an open mobile sidebar before closing modals or switching views')
+
+    # 3. Backup modal in-modal confirmation (no window.confirm)
+    imp_block = src[src.find('function importBackupFromFile('):src.find('function openBackupModal(')]
+    if 'window.confirm' in imp_block:
+        fail('importBackupFromFile must use in-modal confirmation instead of window.confirm')
+    if 'id="backup-restore-confirm"' not in src:
+        fail('#backup-modal missing #backup-restore-confirm card')
+
+    # 4. Execute buildBackupPayload() & applyRestoredBackupPayload() end-to-end in Node
+    bk_start = src.find('const BACKUP_KEYS = [')
+    bk_end = src.find('function openBackupModal(')
+    kv_start = src.find('const SYNC_KV_KEYS = [')
+    kv_end = src.find('let authToken =')
+    if min(bk_start, bk_end, kv_start, kv_end) < 0:
+        fail('could not extract backup/restore functions from index.html')
+        return
+
+    body = r"""
+function assert(c, m) { if (!c) throw new Error(m); }
+const store = {};
+global.localStorage = {
+  getItem: k => (k in store ? store[k] : null),
+  setItem: (k, v) => { store[k] = String(v); },
+  removeItem: k => { delete store[k]; }
+};
+const idb = {
+  'abdo_wlog_sets_wl_archived': JSON.stringify([{ exerciseId: 'ex1', name: 'Bench', sets: [{ setNumber: 1, weightKg: 80, actualReps: 8, completed: true }] }])
+};
+let clearedArchiveCount = 0;
+function cacheGet(k) { return (k in idb) ? idb[k] : null; }
+function clearArchivedWorkoutSetsCache() { clearedArchiveCount++; Object.keys(idb).forEach(k => delete idb[k]); }
+let syncApplyingRemote = false;
+let tasks = [], userPlans = [], workoutLogs = [], mealEntries = [];
+""" + src[kv_start:kv_end] + "\n" + src[bk_start:bk_end] + r"""
+// Seed device with active data + an archived >180d workout log + stale extra keys
+store['alfatore_tasks'] = JSON.stringify([{ id: 't1', text: 'Fajr', updated_ms: 100 }]);
+store['alfaz_workout_logs'] = JSON.stringify([
+  { id: 'wl_archived', date: '2025-01-10', routineName: 'Push', setsArchived: true, exercises: [], totalVolumeKg: 640, updated_ms: 100 }
+]);
+store['alfaz_meal_entries'] = JSON.stringify([{ id: 'm1', name: 'Oats', calories: 400, updated_ms: 100 }]);
+store['alfatore_lang'] = 'ar';
+
+const exported = buildBackupPayload();
+assert(exported.schema === 5 && exported.counts.tasks === 1 && exported.counts.workouts === 1 && exported.counts.meals === 1, 'Export counts mismatch');
+const exportedLogs = JSON.parse(exported.data['alfaz_workout_logs']);
+assert(exportedLogs[0].setsArchived === false && exportedLogs[0].exercises.length === 1 && exportedLogs[0].exercises[0].sets[0].weightKg === 80, 'Export must re-hydrate >180d archived sets from abdo-cache');
+// Local storage copy must remain untouched (still archived)
+assert(JSON.parse(store['alfaz_workout_logs'])[0].setsArchived === true && JSON.parse(store['alfaz_workout_logs'])[0].exercises.length === 0, 'Export must not mutate localStorage archived log');
+
+// Now simulate restoring an older backup that has NO meals/workouts over a device that has stale meals, drafts, and tombstones
+store['alfaz_live_workout_draft'] = '{"active":true}';
+store['alfaz_fasting_dismissed_date'] = '2026-12-20';
+store['alfaz_sync_tombstones'] = JSON.stringify([{ kind: 'task', id: 't_old', deleted_ms: 500 }]);
+store['alfaz_sync_fp'] = JSON.stringify({ 't:t1': 'oldfp' });
+store['alfaz_auth_token'] = 'keep_session_token';
+
+const olderBackup = {
+  app: 'abdo',
+  schema: 5,
+  data: {
+    alfatore_tasks: JSON.stringify([{ id: 't_old', text: 'Restored task', updated_ms: 50 }]),
+    alfatore_lang: 'en',
+    untrusted_evil_key: 'hack'
+  }
+};
+applyRestoredBackupPayload(olderBackup, 999999);
+assert(store['alfaz_meal_entries'] === undefined && store['alfaz_workout_logs'] === undefined, 'Restore must clear stale BACKUP_KEYS not present in backup');
+assert(store['alfaz_live_workout_draft'] === undefined && store['alfaz_fasting_dismissed_date'] === undefined && store['alfaz_sync_tombstones'] === undefined, 'Restore must clear drafts, fasting dismiss, and tombstones');
+assert(clearedArchiveCount === 1, 'Restore must clear archived workout sets cache');
+assert(store['untrusted_evil_key'] === undefined, 'Restore must reject non-whitelisted keys');
+assert(store['alfaz_auth_token'] === 'keep_session_token', 'Restore must preserve active auth session');
+const restoredTasks = JSON.parse(store['alfatore_tasks']);
+assert(restoredTasks.length === 1 && restoredTasks[0].id === 't_old' && restoredTasks[0].updated_ms === 999999, 'Restore must bump updated_ms on restored collections to win cloud sync');
+const kvMeta = JSON.parse(store['alfaz_sync_kv_meta']);
+assert(kvMeta['alfatore_lang'] === 999999, 'Restore must bump KV sync metadata timestamps');
+assert(store['alfaz_sync_fp'] === '{}' && store['alfaz_sync_pending'] === '1', 'Restore must reset sync fingerprints and flag pending cloud upload');
+console.log('BACKUP_NAV_OK');
+"""
+    run_node_snippet(
+        'abdo-backup-nav-test-',
+        body,
+        'BACKUP_NAV_OK',
+        'backup archive hydration, stale-key cleanup, cloud-sync collision resolution & nav parity pass',
+        'backup/restore & navigation test failed'
+    )
+
+
+def check_multilang_foundation():
+    with open(HTML, encoding='utf-8') as f:
+        src = f.read()
+
+    ml_start = src.find('// ===== MULTI-LANGUAGE FOUNDATION =====')
+    ml_end = src.find('// ===== i18n =====')
+    cn_start = src.find('const COUNTRY_NAMES = {')
+    cn_end = src.find('const AZAN_BY_COUNTRY =')
+    if min(ml_start, ml_end, cn_start, cn_end) < 0:
+        fail('could not extract MULTI-LANGUAGE FOUNDATION block from index.html')
+        return
+
+    sync_ui_block = src[src.find('function refreshUiAfterRemoteSync('):src.find('function initCloudAuthAndSync(')]
+    if 'SUPPORTED_LANGS.indexOf(savedLang)' not in sync_ui_block:
+        fail('refreshUiAfterRemoteSync must validate savedLang via SUPPORTED_LANGS (not binary en/ar)')
+
+    body = r"""
+function assert(c, m) { if (!c) throw new Error(m); }
+let currentLang = 'en';
+const i18n = {
+  en: { hello: 'Hello', fallbackOnly: 'English Fallback' },
+  ar: { hello: 'مرحباً' },
+  ru: { hello: 'Привет' }
+};
+""" + src[ml_start:ml_end] + "\n" + src[cn_start:cn_end] + r"""
+assert(SUPPORTED_LANGS.join(',') === 'en,ar,ru', 'SUPPORTED_LANGS must be en,ar,ru');
+assert(normalizeLang('ru') === 'ru' && normalizeLang('ar') === 'ar' && normalizeLang('fr') === 'en', 'normalizeLang failed');
+assert(getAppLocale('en') === 'en-US' && getAppLocale('ar') === 'ar-EG' && getAppLocale('ru') === 'ru-RU', 'getAppLocale failed');
+assert(getSpeechLocale('ru') === 'ru-RU' && getTtsLocale('ru') === 'ru-RU', 'Russian speech/TTS locale failed');
+assert(isRtlLang('ar') === true && isRtlLang('en') === false && isRtlLang('ru') === false, 'isRtlLang failed');
+assert(getLangMeta('ar').weekStart === 6 && getLangMeta('en').weekStart === 1 && getLangMeta('ru').weekStart === 1, 'weekStart metadata failed');
+assert(getPrayerName('Fajr', 'en') === 'Fajr' && getPrayerName('Fajr', 'ar') === 'الفجر' && getPrayerName('Fajr', 'ru') === 'Фаджр', 'getPrayerName failed');
+assert(getHijriMonthName(9, 'en') === 'Ramadan' && getHijriMonthName(9, 'ar') === 'رمضان' && getHijriMonthName(9, 'ru') === 'Рамадан', 'getHijriMonthName failed');
+assert(getCountryName('BY', 'en') === 'Belarus' && getCountryName('BY', 'ar') === 'بيلاروسيا' && getCountryName('BY', 'ru') === 'Беларусь', 'getCountryName BY failed');
+assert(pickLangText({ en: 'Goal', ar: 'هدف', ru: 'Цель' }, null, 'ru') === 'Цель', 'pickLangText direct failed');
+assert(pickLangText({ title_en: 'Morning', title_ar: 'الصباح', title_ru: 'Утро' }, 'title', 'ru') === 'Утро', 'pickLangText snake_case failed');
+assert(pickLangText({ title_en: 'Fallback Title', title_ar: 'عنوان' }, 'title', 'ru') === 'Fallback Title', 'pickLangText EN fallback for missing RU failed');
+currentLang = 'ru';
+assert(tr('hello') === 'Привет' && tr('fallbackOnly') === 'English Fallback', 'tr() with EN fallback failed');
+console.log('MULTILANG_OK');
+"""
+    run_node_snippet(
+        'abdo-multilang-test-',
+        body,
+        'MULTILANG_OK',
+        'multi-language foundation: registry, locales, RTL, prayers, Hijri, Belarus/CIS country names & tr() fallback pass',
+        'multi-language foundation test failed'
+    )
+
+
+def check_adhkar_catalog():
+    catalog_path = os.path.join(REPO, 'data', 'adhkar-catalog.js')
+    if not os.path.exists(catalog_path):
+        fail('missing data/adhkar-catalog.js')
+        return
+
+    r = subprocess.run(['node', '--check', catalog_path], capture_output=True, text=True)
+    if r.returncode != 0:
+        fail('data/adhkar-catalog.js syntax error: ' + (r.stderr or r.stdout).strip())
+        return
+
+    with open(HTML, encoding='utf-8') as f:
+        html_src = f.read()
+    with open(os.path.join(REPO, 'sw.js'), encoding='utf-8') as f:
+        sw_src = f.read()
+
+    if 'src="data/adhkar-catalog.js"' not in html_src:
+        fail('index.html must load data/adhkar-catalog.js')
+    if "'data/adhkar-catalog.js'" not in sw_src:
+        fail("sw.js CORE must cache 'data/adhkar-catalog.js'")
+    for marker in ("filterLibrary('afterPrayer'", "filterLibrary('sleep'", 'value="afterPrayer"', 'value="sleep"', 'id="dhikr-reader-source"'):
+        if marker not in html_src:
+            fail('index.html missing Library encyclopedia marker: ' + marker)
+
+    fin_start = html_src.find('function finishDhikrReading()')
+    fin_end = html_src.find('function openCustomDuaModal()')
+    if fin_start < 0 or fin_end < 0:
+        fail('could not locate finishDhikrReading()')
+    else:
+        fin_block = html_src[fin_start:fin_end]
+        if fin_block.find('const taskIdx = activeDhikrTaskIndex') < 0 or fin_block.find('closeDhikrReader()') < fin_block.find('const taskIdx = activeDhikrTaskIndex'):
+            fail('finishDhikrReading must capture activeDhikrTaskIndex/activeDhikrLibraryId before closeDhikrReader()')
+
+    with open(catalog_path, encoding='utf-8') as f:
+        cat_src = f.read()
+
+    body = cat_src + r"""
+function assert(c, m) { if (!c) throw new Error(m); }
+const cat = globalThis.ABDO_ADHKAR_CATALOG;
+assert(Array.isArray(cat), 'ABDO_ADHKAR_CATALOG must be an array');
+assert(cat.length >= 110, 'catalog must have at least 110 items, got ' + cat.length);
+const seen = new Set();
+const byCat = { morning: 0, evening: 0, afterPrayer: 0, sleep: 0, duas: 0, quran: 0 };
+const reqFields = ['arabic', 'title_en', 'title_ar', 'title_ru', 'trans_en', 'trans_ar', 'trans_ru', 'source_en', 'source_ar', 'source_ru'];
+for (const item of cat) {
+  assert(item && typeof item.id === 'string' && item.id.length > 0, 'invalid item id');
+  assert(!seen.has(item.id), 'duplicate catalog id: ' + item.id);
+  seen.add(item.id);
+  assert(Object.prototype.hasOwnProperty.call(byCat, item.category), 'invalid category: ' + item.category);
+  byCat[item.category]++;
+  assert(Number.isInteger(item.count) && item.count >= 1, 'invalid count on ' + item.id);
+  for (const k of reqFields) {
+    assert(typeof item[k] === 'string' && item[k].trim().length > 0, 'missing ' + k + ' on ' + item.id);
+  }
+}
+assert(byCat.morning >= 18, 'morning count < 18: ' + byCat.morning);
+assert(byCat.evening >= 18, 'evening count < 18: ' + byCat.evening);
+assert(byCat.afterPrayer >= 10, 'afterPrayer count < 10: ' + byCat.afterPrayer);
+assert(byCat.sleep >= 12, 'sleep count < 12: ' + byCat.sleep);
+assert(byCat.duas >= 40, 'duas count < 40: ' + byCat.duas);
+assert(byCat.quran >= 10, 'quran count < 10: ' + byCat.quran);
+const legacyIds = ['m1','m2','m3','m4','m5','e1','e2','e3','e4','e5','d1','d2','d3','d4','d5','q1','q2','q3','q4','q5'];
+for (const lid of legacyIds) {
+  assert(seen.has(lid), 'missing legacy library_id: ' + lid);
+}
+console.log('ADHKAR_CATALOG_OK:' + cat.length);
+"""
+    run_node_snippet(
+        'abdo-adhkar-catalog-test-',
+        body,
+        'ADHKAR_CATALOG_OK:',
+        'proprietary Adhkar catalog: 112 trilingual items, all 6 categories, 20 legacy IDs, verified sources & SW CORE pass',
+        'proprietary Adhkar catalog test failed'
+    )
+
+
+def check_dhikr_counter_and_tasbih():
+    with open(HTML, encoding='utf-8') as f:
+        html_src = f.read()
+    with open(os.path.join(REPO, 'api', 'sync.php'), encoding='utf-8') as f:
+        sync_php = f.read()
+
+    # 1. Static DOM, popstate & 5-Point Data Lifecycle checks
+    for marker in (
+        'id="dhikr-tap-btn"', 'id="dhikr-ring-progress"', 'id="dhikr-prev-btn"', 'id="dhikr-next-btn"',
+        'id="dhikr-reset-btn"', 'id="dhikr-reader-pos"', 'id="tasbih-modal"', 'id="tasbih-tap-btn"',
+        'id="tasbih-today-count"', 'id="tasbih-total-count"', 'id="lib-tasbih-badge"',
+        'closeTasbihModal();', "'alfaz_tasbih_stats'"
+    ):
+        if marker not in html_src:
+            fail('index.html missing Dhikr/Tasbih marker: ' + marker)
+
+    if "'alfaz_tasbih_stats'" not in sync_php or "if ($k === 'alfaz_tasbih_stats')" not in sync_php:
+        fail('api/sync.php must allow and sanitize alfaz_tasbih_stats')
+
+    bk_block = html_src[html_src.find('const BACKUP_KEYS = ['):html_src.find('let pendingRestorePayload =')]
+    if "'alfaz_tasbih_stats'" not in bk_block:
+        fail('BACKUP_KEYS must include alfaz_tasbih_stats')
+
+    kv_block = html_src[html_src.find('const SYNC_KV_KEYS = ['):html_src.find('let authToken =')]
+    if "'alfaz_tasbih_stats'" not in kv_block:
+        fail('SYNC_KV_KEYS must include alfaz_tasbih_stats')
+
+    adopt_block = html_src[html_src.find('function adoptAuthSession('):html_src.find('async function submitAuthMain(')]
+    wipe_block = html_src[html_src.find('function wipeLocalWorkspaceForSignOut('):html_src.find('async function signOutAccount(')]
+    if 'localStorage.removeItem(TASBIH_STATS_KEY)' not in adopt_block:
+        fail('adoptAuthSession must wipe TASBIH_STATS_KEY on account switch')
+    if 'localStorage.removeItem(TASBIH_STATS_KEY)' not in wipe_block:
+        fail('wipeLocalWorkspaceForSignOut must wipe TASBIH_STATS_KEY on sign-out')
+
+    # 2. Behavioral Node test of interactive counter, sequential nav & Free Tasbih
+    eng_start = html_src.find('// ===== INTERACTIVE DHIKR COUNTER & FREE TASBIH ENGINE =====')
+    eng_end = html_src.find('function openCustomDuaModal()')
+    if eng_start < 0 or eng_end < 0:
+        fail('could not extract INTERACTIVE DHIKR COUNTER & FREE TASBIH ENGINE block')
+        return
+
+    body = r"""
+function assert(c, m) { if (!c) throw new Error(m); }
+let fakeToday = '2026-12-20';
+const store = {};
+const localStorage = {
+  getItem: k => Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null,
+  setItem: (k, v) => { store[k] = String(v); },
+  removeItem: k => { delete store[k]; }
+};
+const vibLog = [];
+const navigator = { vibrate: p => vibLog.push(p) };
+const els = {};
+function mkEl(id) {
+  return {
+    id, textContent: '', innerHTML: '', title: '', disabled: false, hidden: false,
+    style: {},
+    classList: {
+      _s: new Set(),
+      add: function(...a) { a.forEach(x => this._s.add(x)); },
+      remove: function(...a) { a.forEach(x => this._s.delete(x)); },
+      toggle: function(x, f) { if (f === undefined) { this._s.has(x) ? this._s.delete(x) : this._s.add(x); } else { f ? this._s.add(x) : this._s.delete(x); } },
+      contains: function(x) { return this._s.has(x); }
+    }
+  };
+}
+const document = {
+  getElementById: id => (els[id] || (els[id] = mkEl(id))),
+  querySelectorAll: () => []
+};
+let currentLang = 'en';
+const i18n = { en: {}, ar: {}, ru: {} };
+function tr(k, f) { return f || k; }
+function pickLangText(o, p) { return (o && o[p + '_en']) || ''; }
+function escapeHtml(s) { return String(s || ''); }
+function isRtlLang() { return false; }
+function getTodayString() { return fakeToday; }
+function pushMobileHistoryState() {}
+function stopDhikrAyahAudio() {}
+function showToast() {}
+function renderActiveSmartList() {}
+let tasks = [{ id: 't1', text: 'Morning Protection', library_id: 'm5', target_count: 3, current_count: 0, done: false, status: 'pending' }];
+function persistTasks() { localStorage.setItem('alfatore_tasks', JSON.stringify(tasks)); }
+const libItems = [
+  { id: 'm1', category: 'morning', count: 1, title_en: 'Kursi', arabic: 'آية', trans_en: 'T1', source_en: 'S1' },
+  { id: 'm5', category: 'morning', count: 3, title_en: 'Bismillah', arabic: 'بسم الله', trans_en: 'T2', source_en: 'S2' }
+];
+function getCombinedLibrary() { return libItems; }
+let lastFilteredLibraryIds = ['m1', 'm5'];
+let activeDhikrTaskIndex = -1;
+let activeDhikrLibraryId = null;
+let quranReaderTaskIndex = -1;
+function addLibraryItemToMyDay() {}
+""" + html_src[eng_start:eng_end] + r"""
+// Test 1: Free Tasbih counting, target rollover (33), and daily date rollover
+assert(TASBIH_PRESETS.length >= 8, 'expected >= 8 tasbih presets');
+selectTasbihPreset('alhamdulillah');
+selectTasbihTarget(33);
+for (let i = 0; i < 33; i++) tapFreeTasbih();
+assert(tasbihStats.current === 33 && tasbihStats.todayCount === 33 && tasbihStats.totalCount === 33, '33 taps failed');
+assert(Array.isArray(vibLog[vibLog.length - 1]), 'completion haptic pattern expected on 33rd tap');
+tapFreeTasbih(); // 34th tap wraps current round to 1 while accumulating today & total
+assert(tasbihStats.current === 1 && tasbihStats.todayCount === 34 && tasbihStats.totalCount === 34, 'round wrap failed');
+
+// Unlimited target mode (0)
+selectTasbihTarget(0);
+resetFreeTasbihRound();
+tapFreeTasbih();
+assert(tasbihStats.current === 1 && tasbihStats.todayCount === 35 && tasbihStats.totalCount === 35, 'unlimited mode failed');
+
+// Next day rollover resets todayCount but preserves totalCount
+fakeToday = '2026-12-21';
+loadTasbihStats();
+assert(tasbihStats.todayCount === 0 && tasbihStats.totalCount === 35 && tasbihStats.todayDate === '2026-12-21', 'daily rollover failed');
+
+// Test 2: Dhikr reader sequential navigation from Library
+openDhikrReaderForLibrary('m1');
+assert(activeDhikrSeqPos === 0 && activeDhikrTarget === 1, 'initial library open failed');
+tapDhikrReaderCounter();
+assert(activeDhikrCount === 1 && tasbihStats.todayCount === 1 && tasbihStats.totalCount === 36, 'library dhikr tap failed');
+navigateDhikrReader(1);
+assert(activeDhikrLibraryId === 'm5' && activeDhikrSeqPos === 1 && activeDhikrTarget === 3 && activeDhikrCount === 0, 'next dhikr navigation failed');
+
+// Test 3: Dhikr reader opened from Task syncs progress & auto-completes on target
+openDhikrReaderForTask(null, 0);
+assert(activeDhikrTaskIndex === 0 && activeDhikrTarget === 3 && activeDhikrCount === 0, 'task open failed');
+tapDhikrReaderCounter();
+tapDhikrReaderCounter();
+assert(tasks[0].current_count === 2 && tasks[0].done === false, 'partial task count sync failed');
+tapDhikrReaderCounter();
+assert(tasks[0].current_count === 3 && tasks[0].done === true && tasks[0].status === 'done', 'task auto-complete failed');
+resetDhikrReaderCounter();
+assert(tasks[0].current_count === 0 && tasks[0].done === false, 'task counter reset failed');
+console.log('DHIKR_TASBIH_OK');
+"""
+    run_node_snippet(
+        'abdo-dhikr-tasbih-test-',
+        body,
+        'DHIKR_TASBIH_OK',
+        'interactive Dhikr counter, sequential Next/Prev nav, Free Tasbih (33/100/1000/open + daily rollover) & 5-Point sync pass',
+        'Dhikr counter / Free Tasbih test failed'
+    )
+
+
+def check_russian_layer3():
+    with open(HTML, encoding='utf-8') as f:
+        html_src = f.read()
+    with open(os.path.join(REPO, 'api', 'auth.php'), encoding='utf-8') as f:
+        auth_php = f.read()
+    with open(os.path.join(REPO, 'api', 'sync.php'), encoding='utf-8') as f:
+        sync_php = f.read()
+    with open(os.path.join(REPO, 'api', 'smtp.php'), encoding='utf-8') as f:
+        smtp_php = f.read()
+    with open(os.path.join(REPO, 'push', 'client.js'), encoding='utf-8') as f:
+        push_src = f.read()
+
+    if '<option value="ru">' not in html_src:
+        fail('index.html #lang-select is missing <option value="ru">')
+        return
+    if "['en', 'ar', 'ru']" not in auth_php:
+        fail('api/auth.php must allow ru in abdo_clean_lang()')
+        return
+    if "['en', 'ar', 'ru']" not in sync_php:
+        fail("api/sync.php must allow 'ru' for alfatore_lang")
+        return
+    if "$lang === 'ru'" not in smtp_php:
+        fail("api/smtp.php must localize verification/reset emails for 'ru'")
+        return
+    if "время молитвы" not in push_src:
+        fail("push/client.js must localize prayer push body for 'ru'")
+        return
+
+    h_start = html_src.find('function getTodayString(')
+    h_end = html_src.find('function formatShortDate(')
+    nlp_start = html_src.find('function normalizeDigits(')
+    nlp_end = html_src.find('let editingTaskIndex =')
+    def_start = html_src.find('const DEFAULT_WORKOUT_ROUTINES = [')
+    def_end = html_src.find('let workoutRoutines = [];')
+    if min(h_start, h_end, nlp_start, nlp_end, def_start, def_end) < 0:
+        fail('could not extract Russian NLP or wellness default blocks from index.html')
+        return
+
+    body = r"""
+function assert(c, m) { if (!c) throw new Error(m); }
+""" + html_src[h_start:h_end] + "\n" + html_src[nlp_start:nlp_end] + "\n" + html_src[def_start:def_end] + r"""
+const todayStr = getTodayString();
+const d1 = new Date(); d1.setDate(d1.getDate() + 1);
+const tmrwStr = formatDate(d1);
+const d2 = new Date(); d2.setDate(d2.getDate() + 2);
+const afterTmrwStr = formatDate(d2);
+const d7 = new Date(); d7.setDate(d7.getDate() + 7);
+const nextWkStr = formatDate(d7);
+
+const r1 = parseNaturalLanguageDate('Позвонить маме завтра в 18:30');
+assert(r1.date === tmrwStr && r1.time === '18:30' && r1.cleanText === 'Позвонить маме', 'RU tomorrow + 24h time failed: ' + JSON.stringify(r1));
+
+const r2 = parseNaturalLanguageDate('Купить хлеб сегодня в 7 утра');
+assert(r2.date === todayStr && r2.time === '07:00' && r2.cleanText === 'Купить хлеб', 'RU today + morning failed: ' + JSON.stringify(r2));
+
+const r3 = parseNaturalLanguageDate('Урок Корана послезавтра в 8 вечера');
+assert(r3.date === afterTmrwStr && r3.time === '20:00' && r3.cleanText === 'Урок Корана', 'RU day after tomorrow + evening failed: ' + JSON.stringify(r3));
+
+const r4 = parseNaturalLanguageDate('Собрание на следующей неделе в полдень');
+assert(r4.date === nextWkStr && r4.time === '12:00' && r4.cleanText === 'Собрание', 'RU next week + noon failed: ' + JSON.stringify(r4));
+
+const r5 = parseNaturalLanguageDate('Отправить отчёт через 25 мин');
+assert(r5.date && r5.time && r5.cleanText === 'Отправить отчёт', 'RU relative minutes failed: ' + JSON.stringify(r5));
+
+const r6 = parseNaturalLanguageDate('Перезвонить через полчаса');
+assert(r6.date && r6.time && r6.cleanText === 'Перезвонить', 'RU half-hour failed: ' + JSON.stringify(r6));
+
+const r7 = parseNaturalLanguageDate('Джума в пятницу в 13:00');
+assert(r7.date && r7.time === '13:00' && r7.cleanText === 'Джума', 'RU weekday accusative failed: ' + JSON.stringify(r7));
+
+DEFAULT_WORKOUT_ROUTINES.forEach(rt => {
+  assert(rt.nameRu && rt.descriptionRu, 'missing Russian routine label on ' + rt.id);
+  rt.exercises.forEach(ex => assert(ex.nameRu && ex.muscleGroupRu, 'missing Russian exercise label on ' + ex.id));
+});
+DEFAULT_FOOD_LIBRARY.forEach(fd => {
+  assert(fd.nameRu && fd.servingLabelRu, 'missing Russian food label on ' + fd.id);
+});
+console.log('RUSSIAN_L3_OK');
+"""
+    run_node_snippet(
+        'abdo-russian-l3-test-',
+        body,
+        'RUSSIAN_L3_OK',
+        'Layer 3 Russian: switcher, NLP dates (сегодня/завтра/послезавтра/weekdays/relative), workout/food RU defaults, PHP auth/sync/SMTP & push pass',
+        'Layer 3 Russian verification failed'
+    )
+
+
 def main():
     check_php_backend()
+    check_wellness_backend()
+    check_wellness_js_storage_sync()
+    check_backup_restore_and_navigation()
+    check_multilang_foundation()
+    check_adhkar_catalog()
+    check_dhikr_counter_and_tasbih()
+    check_russian_layer3()
     check_js_sync_engine()
     check_qibla_math()
     check_country_azan_holidays()

@@ -114,20 +114,38 @@ function abdo_send_code_email(string $email, string $code, string $purpose, stri
     $isReset = ($purpose === 'reset');
     if ($lang === 'ar') {
         $subject = $isReset ? "رمز إعادة تعيين كلمة المرور: {$code} — عبده" : "رمز تأكيد حسابك: {$code} — عبده";
+    } elseif ($lang === 'ru') {
+        $subject = $isReset ? "Код сброса пароля ABDO: {$code}" : "Код подтверждения ABDO: {$code}";
     } else {
         $subject = $isReset ? "{$code} is your ABDO password reset code" : "{$code} is your ABDO verification code";
     }
 
     $titleEn = $isReset ? 'Reset Your Password' : 'Verify Your Email';
     $titleAr = $isReset ? 'إعادة تعيين كلمة المرور' : 'تأكيد البريد الإلكتروني';
+    $titleRu = $isReset ? 'Сброс пароля' : 'Подтверждение почты';
     $descEn = $isReset
         ? 'Enter this 6-digit code in ABDO to set a new password. Valid for 15 minutes.'
         : 'Enter this 6-digit code in ABDO to activate your account and sync your data. Valid for 15 minutes.';
     $descAr = $isReset
         ? 'أدخل هذا الرمز المكون من 6 أرقام في تطبيق عبده لتعيين كلمة مرور جديدة. صالح لمدة 15 دقيقة.'
         : 'أدخل هذا الرمز المكون من 6 أرقام في تطبيق عبده لتفعيل حسابك ومزامنة بياناتك. صالح لمدة 15 دقيقة.';
+    $descRu = $isReset
+        ? 'Введите этот 6-значный код в приложении ABDO, чтобы задать новый пароль. Код действует 15 минут.'
+        : 'Введите этот 6-значный код в приложении ABDO, чтобы активировать аккаунт и синхронизировать данные. Код действует 15 минут.';
 
     $safeCode = htmlspecialchars($code, ENT_QUOTES, 'UTF-8');
+    if ($lang === 'ru') {
+        $headingHtml = "{$titleRu} · {$titleEn}";
+        $bodyHtml = "<p style=\"margin:0 0 12px;font-size:14px;line-height:1.6;color:#4b5563;text-align:center;\">{$descRu}</p>"
+            . "<p style=\"margin:0 0 20px;font-size:13px;line-height:1.6;color:#6b7280;text-align:center;\">{$descEn}</p>";
+        $footerHtml = 'Если вы не запрашивали это письмо, просто проигнорируйте его.<br>If you did not request this email, you can safely ignore it.';
+    } else {
+        $headingHtml = "{$titleEn} · {$titleAr}";
+        $bodyHtml = "<p style=\"margin:0 0 12px;font-size:14px;line-height:1.6;color:#4b5563;text-align:center;\">{$descEn}</p>"
+            . "<p dir=\"rtl\" style=\"margin:0 0 20px;font-size:14px;line-height:1.7;color:#4b5563;text-align:center;\">{$descAr}</p>";
+        $footerHtml = 'If you did not request this email, you can safely ignore it.<br>إذا لم تطلب هذا الرمز، يمكنك تجاهل هذه الرسالة بأمان.';
+    }
+
     $html = <<<HTML
 <!DOCTYPE html>
 <html>
@@ -136,13 +154,12 @@ function abdo_send_code_email(string $email, string $code, string $purpose, stri
     <div style="text-align:center;margin-bottom:20px;">
       <div style="display:inline-block;background:#2563eb;color:#ffffff;font-weight:800;font-size:18px;padding:8px 18px;border-radius:999px;">ABDO · عبده</div>
     </div>
-    <h2 style="margin:0 0 8px;font-size:20px;text-align:center;color:#111827;">{$titleEn} · {$titleAr}</h2>
-    <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#4b5563;text-align:center;">{$descEn}</p>
-    <p dir="rtl" style="margin:0 0 20px;font-size:14px;line-height:1.7;color:#4b5563;text-align:center;">{$descAr}</p>
+    <h2 style="margin:0 0 8px;font-size:20px;text-align:center;color:#111827;">{$headingHtml}</h2>
+    {$bodyHtml}
     <div style="background:#eff6ff;border:2px dashed #3b82f6;border-radius:12px;padding:16px;text-align:center;margin-bottom:20px;">
       <span style="font-size:32px;font-weight:800;letter-spacing:8px;color:#1d4ed8;font-family:monospace;">{$safeCode}</span>
     </div>
-    <p style="margin:0;font-size:12px;color:#9ca3af;text-align:center;">If you did not request this email, you can safely ignore it.<br>إذا لم تطلب هذا الرمز، يمكنك تجاهل هذه الرسالة بأمان.</p>
+    <p style="margin:0;font-size:12px;color:#9ca3af;text-align:center;">{$footerHtml}</p>
   </div>
 </body>
 </html>

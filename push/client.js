@@ -288,6 +288,8 @@
   function buildEvents() {
     var ev = [], now = new Date();
     var ar = (typeof currentLang === 'string' && currentLang === 'ar');
+    var ru = (typeof currentLang === 'string' && currentLang === 'ru');
+    var prayerNamesRu = { Fajr: 'Фаджр', Dhuhr: 'Зухр', Asr: 'Аср', Maghrib: 'Магриб', Isha: 'Иша' };
     var linkUrl = appLaunchUrl();
     var cap = (cfg && cfg.maxEvents) || 120;
     try {
@@ -303,12 +305,16 @@
                              +t[1], +t[2] - ((cfg && cfg.leadMinutes) || 0), 0, 0);
           if (day.getTime() < Date.now() - 60000) continue;
           if (ev.length >= cap) break;
-          var pDisp = (ar && typeof prayerNamesAr === 'object' && prayerNamesAr && prayerNamesAr[p]) ? prayerNamesAr[p] : p;
+          var pDisp = (typeof getPrayerName === 'function')
+            ? getPrayerName(p, currentLang)
+            : (ar && typeof prayerNamesAr === 'object' && prayerNamesAr && prayerNamesAr[p]
+              ? prayerNamesAr[p]
+              : (ru && prayerNamesRu[p] ? prayerNamesRu[p] : p));
           ev.push({ id: 'p:' + p + ':' + isoDay(day),
                     send_at: Math.floor(day.getTime() / 1000),
                     local_iso: localIsoStamp(day),
                     title: '🕌 ' + pDisp,
-                    body: pDisp + ' — ' + (ar ? 'حان وقت الصلاة' : 'time to pray'),
+                    body: pDisp + ' — ' + (ar ? 'حان وقت الصلاة' : (ru ? 'время молитвы' : 'time to pray')),
                     link: linkUrl });
         }
       }

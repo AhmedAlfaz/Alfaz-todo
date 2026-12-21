@@ -23,7 +23,7 @@ Static single-page PWA: **ABDO** — Islamic tasks, prayer reminders, and Qibla 
 
 ## Conventions
 
-- i18n keys use `data-i18n` and `data-i18n-placeholder` attributes; translations are in the `i18n` JS object (en/ar only)
+- i18n keys use `data-i18n`, `data-i18n-placeholder`, and `data-i18n-aria-label` attributes; translations are in the `i18n` JS object (`en` / `ar` / `ru` with automated `EN = AR = RU` key & placeholder parity in `tools/gates.py`)
 - RTL support: `dir` attribute toggled on `<html>` based on language
 - Dark mode: Tailwind `darkMode: 'class'`, toggled via `document.documentElement.classList`
 - All JS is inline in a `<script>` tag at the bottom of the HTML file
@@ -44,7 +44,7 @@ Static single-page PWA: **ABDO** — Islamic tasks, prayer reminders, and Qibla 
 - **Verify after every edit.** Open the browser and visually confirm the change before marking it done. Look for broken layout, JS errors in console, missing translations.
 - **RTL-aware.** When editing markup, check that your changes work with `dir="rtl"` (Arabic). Use logical CSS properties (`ms-`, `me-`, `ps-`, `pe-`, `start`, `end`) not physical left/right where possible.
 - **Dark mode.** Always add `dark:` variants alongside light-mode Tailwind classes. Missing dark variants are a common visual bug.
-- **i18n completeness.** If you add a user-visible string, add both `en` and `ar` entries in the `i18n` object and set the correct `data-i18n` / `data-i18n-placeholder` attribute.
+- **i18n completeness.** If you add a user-visible string, add `en`, `ar`, and `ru` entries in the `i18n` object (keeping `{placeholders}` identical across all 3 languages) and set the correct `data-i18n` / `data-i18n-placeholder` / `data-i18n-aria-label` attribute.
 - **No external dependencies.** Don't add npm packages, build tools, or server-side code. Everything must work as plain HTML served from a file or static host.
 
 ## GitHub Workflow

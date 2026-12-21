@@ -241,6 +241,143 @@ ok('v2 cache without a zone passes through unchanged', (prayerTimesInDeviceClock
 """
 
 
+# --- 4. wellness time, hijri, fasting & prayer-slot engine --------------------------------------
+WELLNESS_TIME_CASES = r"""
+// ---- isoToDay February & leap-year validation ----
+ok('isoToDay accepts 2026-02-28', isoToDay('2026-02-28') !== null);
+ok('isoToDay rejects impossible 2026-02-29', isoToDay('2026-02-29') === null, isoToDay('2026-02-29'));
+ok('isoToDay rejects impossible 2026-02-30', isoToDay('2026-02-30') === null, isoToDay('2026-02-30'));
+ok('isoToDay accepts leap-year 2028-02-29', isoToDay('2028-02-29') !== null);
+ok('isoToDay rejects 2026-04-31', isoToDay('2026-04-31') === null);
+
+// ---- February -> March crossing (common & leap year) + DST-safe DateStrip & WeekRange ----
+ok('addDaysIso 2026-02-28 +1 -> 2026-03-01', addDaysIso('2026-02-28', 1) === '2026-03-01', addDaysIso('2026-02-28', 1));
+ok('addDaysIso 2028-02-28 +1 -> 2028-02-29 (leap)', addDaysIso('2028-02-28', 1) === '2028-02-29', addDaysIso('2028-02-28', 1));
+ok('addDaysIso 2028-02-28 +2 -> 2028-03-01 (leap)', addDaysIso('2028-02-28', 2) === '2028-03-01', addDaysIso('2028-02-28', 2));
+
+const stripFeb26 = getDateStripDays('2026-03-03', 7);
+ok('DateStrip crosses Feb 2026 -> Mar 2026 cleanly', stripFeb26.length === 7 && stripFeb26[0] === '2026-02-25' && stripFeb26[3] === '2026-02-28' && stripFeb26[4] === '2026-03-01' && stripFeb26[6] === '2026-03-03', stripFeb26.join(','));
+
+const stripLeap28 = getDateStripDays('2028-03-02', 7);
+ok('DateStrip includes 2028-02-29 in leap year', stripLeap28.length === 7 && stripLeap28.includes('2028-02-29') && stripLeap28[0] === '2028-02-25' && stripLeap28[6] === '2028-03-02', stripLeap28.join(','));
+
+const stripDstSpring = getDateStripDays('2026-04-27', 7);
+ok('DateStrip across spring DST has 7 distinct consecutive days', stripDstSpring.length === 7 && new Set(stripDstSpring).size === 7 && stripDstSpring[0] === '2026-04-21' && stripDstSpring[6] === '2026-04-27', stripDstSpring.join(','));
+
+const stripDstFall = getDateStripDays('2026-11-02', 7);
+ok('DateStrip across fall DST has 7 distinct consecutive days', stripDstFall.length === 7 && new Set(stripDstFall).size === 7 && stripDstFall[0] === '2026-10-27' && stripDstFall[6] === '2026-11-02', stripDstFall.join(','));
+
+const wkSat = getWeekRangeForIso('2026-03-01', 6); // 2026-03-01 is Sunday; Saturday start -> Feb 28..Mar 6
+ok('Arabic Saturday-start week crosses Feb->Mar', wkSat.startIso === '2026-02-28' && wkSat.endIso === '2026-03-06' && wkSat.days.length === 7, wkSat.startIso + '..' + wkSat.endIso);
+const wkMon = getWeekRangeForIso('2026-03-01', 1); // Monday start -> Feb 23..Mar 1
+ok('English Monday-start week ends Sunday Mar 1', wkMon.startIso === '2026-02-23' && wkMon.endIso === '2026-03-01', wkMon.startIso + '..' + wkMon.endIso);
+
+// ---- Offline Hijri engine across Ramadan 1447 (Feb->Mar 2026) & Ramadan 1449 (Feb 29 2028) ----
+const hFeb = computeHijriDateOffline('2026-02-26', 0);
+const hMar = computeHijriDateOffline('2026-03-05', 0);
+ok('Ramadan 1447 in Feb 2026 detected offline', hFeb && hFeb.hy === 1447 && hFeb.hm === 9 && hFeb.hNameEn === 'Ramadan' && hFeb.hNameAr === 'رمضان' && hFeb.hNameRu === 'Рамадан', JSON.stringify(hFeb));
+ok('Ramadan 1447 in Mar 2026 detected offline', hMar && hMar.hy === 1447 && hMar.hm === 9, JSON.stringify(hMar));
+const hFeb28Ramadan = computeHijriDateOffline('2028-02-20', 0);
+ok('Ramadan 1449 in leap-year Feb 2028 detected offline', hFeb28Ramadan && hFeb28Ramadan.hy === 1449 && hFeb28Ramadan.hm === 9 && hFeb28Ramadan.hd >= 1 && hFeb28Ramadan.hd <= 30, JSON.stringify(hFeb28Ramadan));
+const hLeap = computeHijriDateOffline('2028-02-29', 0);
+ok('Leap day 2028-02-29 resolves cleanly to 4 Shawwal 1449 offline', hLeap && hLeap.hy === 1449 && hLeap.hm === 10 && hLeap.hd === 4 && hLeap.hNameAr === 'شوال' && hLeap.hNameRu === 'Шавваль', JSON.stringify(hLeap));
+const prevLangForRuCheck = typeof currentLang === 'string' ? currentLang : 'en';
+currentLang = 'ru';
+const hFebRu = computeHijriDateOffline('2026-02-26', 0);
+const wkRu = getWeekRangeForIso('2026-03-01');
+currentLang = prevLangForRuCheck;
+ok('Russian locale resolves Russian Hijri month & Monday week start', hFebRu && hFebRu.hName === 'Рамадан' && wkRu.startIso === '2026-02-23' && wkRu.endIso === '2026-03-01', JSON.stringify({ hFebRu, wkRu }));
+const hPlus1 = computeHijriDateOffline('2026-02-26', 1);
+ok('hijriOffset +1 advances Hijri day by 1', hPlus1 && hFeb && (hPlus1.hd === hFeb.hd + 1 || hPlus1.hm !== hFeb.hm), JSON.stringify(hPlus1));
+const hTab = computeHijriTabular(isoToDay('2026-03-01'));
+ok('Tabular Hijri fallback yields Ramadan 1447', hTab && hTab.hy === 1447 && hTab.hm === 9 && hTab.hNameRu === 'Рамадан' && hTab.source === 'tabular', JSON.stringify(hTab));
+
+// ---- Fasting fiqh precedence & forbidden days ----
+const sampleTimings = { Fajr: '04:30 (EET)', Sunrise: '06:00', Dhuhr: '12:05', Asr: '15:25', Maghrib: '18:15 (EET)', Isha: '19:35' };
+
+// 1 Shawwal (Eid al-Fitr) falling on Monday MUST NEVER auto-enable fasting
+const eidFitrMon = getFastingContext('2026-03-23', { fastingMode: false, fastingAuto: true }, sampleTimings, { hijri: { hm: 10, hd: 1, hy: 1447 }, dismissedDate: '' });
+ok('Eid al-Fitr on Monday is forbidden & never auto-fasts', eidFitrMon.isForbiddenDay === true && eidFitrMon.forbiddenReason === 'eid_fitr' && eidFitrMon.isFasting === false && eidFitrMon.autoDetected === false, JSON.stringify(eidFitrMon));
+
+// 10 Dhul-Hijjah (Eid al-Adha) is forbidden
+const eidAdha = getFastingContext('2026-05-27', { fastingMode: false, fastingAuto: true }, sampleTimings, { hijri: { hm: 12, hd: 10, hy: 1447 }, dismissedDate: '' });
+ok('Eid al-Adha is forbidden & never auto-fasts', eidAdha.isForbiddenDay === true && eidAdha.forbiddenReason === 'eid_adha' && eidAdha.isFasting === false);
+
+// 13 Dhul-Hijjah (Tashreeq overlapping White Day #13 AND Monday) MUST NEVER auto-enable fasting
+const tashreeq13 = getFastingContext('2026-06-01', { fastingMode: false, fastingAuto: true }, sampleTimings, { hijri: { hm: 12, hd: 13, hy: 1447 }, dismissedDate: '' });
+ok('13 Dhul-Hijjah (Tashreeq + White Day #13 + Monday) is forbidden & never auto-fasts', tashreeq13.isForbiddenDay === true && tashreeq13.forbiddenReason === 'tashreeq' && tashreeq13.isFasting === false && tashreeq13.autoDetected === false);
+
+// Ramadan on Monday/White-day prioritizes ramadan + Suhoor/Iftar labels + clean Aladhan times
+const ramadanDay = getFastingContext('2026-03-02', { fastingMode: false, fastingAuto: true }, sampleTimings, { hijri: { hm: 9, hd: 14, hy: 1447 }, dismissedDate: '' });
+ok('Ramadan prioritizes over White Day/Mon & strips Aladhan suffixes', ramadanDay.isFasting === true && ramadanDay.reason === 'ramadan' && ramadanDay.isObligatory === true && ramadanDay.fajrTime === '04:30' && ramadanDay.iftarTime === '18:15' && ramadanDay.fromPrayers === true && ramadanDay.mealSlots[0].en === 'Suhoor' && ramadanDay.mealSlots[1].ar === 'الإفطار');
+
+// Arafah, Ashura, White Days, Mon/Thu
+const arafah = getFastingContext('2026-05-26', { fastingMode: false, fastingAuto: true }, sampleTimings, { hijri: { hm: 12, hd: 9, hy: 1447 }, dismissedDate: '' });
+ok('Day of Arafah auto-detects', arafah.isFasting === true && arafah.reason === 'arafah');
+const ashura = getFastingContext('2026-06-25', { fastingMode: false, fastingAuto: true }, sampleTimings, { hijri: { hm: 1, hd: 10, hy: 1448 }, dismissedDate: '' });
+ok('Day of Ashura auto-detects', ashura.isFasting === true && ashura.reason === 'ashura');
+const whiteDay = getFastingContext('2026-12-23', { fastingMode: false, fastingAuto: true }, sampleTimings, { hijri: { hm: 7, hd: 14, hy: 1448 }, dismissedDate: '' });
+ok('White Day (14 Rajab) auto-detects', whiteDay.isFasting === true && whiteDay.reason === 'white_days');
+
+// Single-day dismiss disables Monday today without touching Thursday
+const monDismissed = getFastingContext('2026-12-21', { fastingMode: false, fastingAuto: true }, sampleTimings, { hijri: { hm: 7, hd: 11, hy: 1448 }, dismissedDate: '2026-12-21' });
+const thuStillOn = getFastingContext('2026-12-24', { fastingMode: false, fastingAuto: true }, sampleTimings, { hijri: { hm: 7, hd: 14, hy: 1448 }, dismissedDate: '2026-12-21' });
+ok('Single-day dismiss disables fasting only for dismissed date', monDismissed.isFasting === false && monDismissed.dismissedToday === true && thuStillOn.isFasting === true);
+
+// Manual fasting mode works on regular Tuesday
+const manualTue = getFastingContext('2026-12-22', { fastingMode: true, fastingAuto: false }, sampleTimings, { hijri: { hm: 7, hd: 12, hy: 1448 }, dismissedDate: '' });
+ok('Manual fastingMode enables fasting with reason=manual', manualTue.isFasting === true && manualTue.reason === 'manual');
+
+// ---- Midnight rollover & eating/hydration window ----
+const stNoon = getFastingTimingStatus('12:00', ramadanDay);
+ok('12:00 during Ramadan is fasting (375m to 18:15 Iftar)', stNoon.phase === 'fasting' && stNoon.inFastingHours === true && stNoon.minutesUntilChange === 375 && stNoon.nextEvent === 'iftar', JSON.stringify(stNoon));
+const stLateNight = getFastingTimingStatus('23:30', ramadanDay);
+ok('23:30 crosses midnight in eating/hydration window (300m to 04:30 Fajr)', stLateNight.phase === 'eating' && stLateNight.inHydrationWindow === true && stLateNight.minutesUntilChange === 300 && stLateNight.nextEvent === 'suhoor_end', JSON.stringify(stLateNight));
+const stPreFajr = getFastingTimingStatus('02:00', ramadanDay);
+ok('02:00 after midnight stays in hydration window (150m to 04:30 Fajr)', stPreFajr.phase === 'eating' && stPreFajr.inHydrationWindow === true && stPreFajr.minutesUntilChange === 150 && stPreFajr.nextEvent === 'suhoor_end', JSON.stringify(stPreFajr));
+
+// Late European Isha post-Taraweeh wraps cleanly past 00:00
+const euroFasting = getFastingContext('2026-06-25', { fastingMode: true, fastingAuto: false }, { Fajr: '03:15', Maghrib: '21:20', Isha: '22:45' }, { hijri: { hm: 1, hd: 10, hy: 1448 }, dismissedDate: '' });
+ok('Late European Isha 22:45 +90m wraps cleanly to 00:15', euroFasting.postTaraweehWorkout.start === '00:15' && euroFasting.postTaraweehWorkout.end === '01:45', JSON.stringify(euroFasting.postTaraweehWorkout));
+
+// ---- All 6 ScheduleSlots + graceful empty-timings fallback ----
+const slotFajr = resolveScheduleSlotWindow('After Fajr', sampleTimings, ramadanDay);
+const slotMid = resolveScheduleSlotWindow('Midday', sampleTimings, ramadanDay);
+const slotAsr = resolveScheduleSlotWindow('After Asr', sampleTimings, ramadanDay);
+const slotEve = resolveScheduleSlotWindow('Evening', sampleTimings, ramadanDay);
+const slotAny = resolveScheduleSlotWindow('Anytime', sampleTimings, ramadanDay);
+const slotFallback = resolveScheduleSlotWindow('After Asr', {}, null);
+ok('After Fajr resolves from prayerTimings', slotFajr.fromPrayers === true && slotFajr.start === '04:55' && slotFajr.fastingAdvisory === 'post_suhoor_light', JSON.stringify(slotFajr));
+ok('Midday fasting gives caution advisory', slotMid.fromPrayers === true && slotMid.fastingAdvisory === 'midday_fast_caution');
+ok('After Asr fasting gives pre_iftar_optimal', slotAsr.fromPrayers === true && slotAsr.fastingAdvisory === 'pre_iftar_optimal');
+ok('Evening fasting gives post_iftar_optimal', slotEve.fromPrayers === true && slotEve.fastingAdvisory === 'post_iftar_optimal');
+ok('Anytime returns null window & sorts last', slotAny.start === null && slotAny.startMin === 1440);
+ok('Empty prayerTimings degrades gracefully without NaN', slotFallback.fromPrayers === false && slotFallback.start === '16:00' && slotFallback.end === '17:30');
+
+// ---- Streak & Day/Week summaries across Feb->Mar ----
+const febLogs = [
+  { date: '2026-02-27', durationMinutes: 40, caloriesBurned: 280, totalVolumeKg: 2100, completedSets: 12, totalSets: 12 },
+  { date: '2026-02-28', durationMinutes: 45, caloriesBurned: 320, totalVolumeKg: 2600, completedSets: 14, totalSets: 14 },
+  { date: '2026-02-28', durationMinutes: 15, caloriesBurned: 90, totalVolumeKg: 0, completedSets: 6, totalSets: 6 },
+  { date: '2026-03-01', durationMinutes: 50, caloriesBurned: 350, totalVolumeKg: 3100, completedSets: 16, totalSets: 16 }
+];
+ok('Streak crosses Feb 28 -> Mar 1, deduplicates double day, stays alive on Mar 2', computeWorkoutStreak(febLogs, '2026-03-02') === 3, computeWorkoutStreak(febLogs, '2026-03-02'));
+ok('Streak breaks to 0 after 2-day gap on Mar 3', computeWorkoutStreak(febLogs, '2026-03-03') === 0, computeWorkoutStreak(febLogs, '2026-03-03'));
+
+const daySum = summarizeDayWellness(
+  '2026-02-28',
+  febLogs,
+  [{ date: '2026-02-28', calories: 550, protein: 45, carbs: 50, fats: 16, fiber: 8 }, { date: '2026-02-28', calories: 650, protein: 55, carbs: 65, fats: 19, fiber: 10 }],
+  [{ id: '2026-02-28', date: '2026-02-28', waterMl: 2200 }],
+  { calories: 2200, protein: 155, carbs: 230, fats: 70, fiber: 32, waterMl: 2750, weeklyWorkoutTarget: 5 }
+);
+ok('summarizeDayWellness aggregates workouts, meals & water accurately', daySum.workoutsCount === 2 && daySum.activeMinutes === 60 && daySum.calories === 1200 && daySum.protein === 100 && daySum.waterMl === 2200 && daySum.pct.water === 80, JSON.stringify(daySum));
+
+const weekSum = summarizeWeekWorkouts('2026-03-01', febLogs, 5, 6); // Sat Feb 28..Fri Mar 6 -> 3 sessions across 2 active days (Feb 28 x2 + Mar 1)
+ok('summarizeWeekWorkouts respects Saturday week start across Feb->Mar', weekSum.sessions === 3 && weekSum.activeDays === 2 && weekSum.pct === 60, JSON.stringify(weekSum));
+"""
+
+
 def build_script(src, cases):
     # isoToDay/dayParts/daysInMonth live just above planMatchesDate (they are its helpers), so the
     # slice starts at isoToDay, not at planMatchesDate.
@@ -250,12 +387,14 @@ def build_script(src, cases):
                 else extract_block(src, 'const REMINDER_CATCHUP_MIN', 'function checkTaskReminders'))
     tz = extract_block(src, 'function prayerTimesToStore', 'function fetchPrayerTimes')
     planner_done = extract_block(src, 'function togglePlanDone', 'let editingPlanId')
+    wellness_time = extract_block(src, '// ===== WELLNESS TIME, FASTING & PRAYER ENGINE =====', '// ===== END WELLNESS TIME, FASTING & PRAYER ENGINE =====')
     return '\n'.join([
         HARNESS_PRELUDE,
         recurrence,
         reminder,
         tz,
         planner_done,
+        wellness_time,
         cases,
         'console.log(JSON.stringify(results));',
     ])
@@ -291,11 +430,13 @@ def main():
     run_suite('reminders', REMINDER_CASES, src)
     run_suite('timezone', TZ_CASES, src)
     run_suite('plan-completion', PLAN_DONE_CASES, src)
+    run_suite('wellness-time', WELLNESS_TIME_CASES, src)
 
-    # DST is a real risk for calendar maths: run the recurrence suite in four awkward zones,
+    # DST is a real risk for calendar maths: run recurrence & wellness-time suites in four awkward zones,
     # including a Southern-Hemisphere one and Lord Howe (+10:30 / +11 with a 30-minute shift).
     for tz in ('Asia/Beirut', 'America/Santiago', 'Australia/Lord_Howe', 'Europe/London'):
         run_suite('recurrence', RECURRENCE_CASES, src, tz=tz)
+        run_suite('wellness-time', WELLNESS_TIME_CASES, src, tz=tz)
 
     print('ABDO time-logic tests')
     print('-' * 20)

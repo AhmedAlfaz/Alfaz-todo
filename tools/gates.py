@@ -118,10 +118,10 @@ def check_no_duplicate_functions(html):
     # also scan the real js files if a split has happened
     for root, _dirs, files in os.walk(REPO):
         norm_root = root.replace('\\', '/')
-        if '/.git' in norm_root or '/tools' in norm_root:
+        if '/.git' in norm_root or '/tools' in norm_root or '/node_modules' in norm_root:
             continue
         for fn in files:
-            if fn.endswith('.js') and not fn.startswith('test'):
+            if fn.endswith('.js') and not fn.startswith('test') and fn != 'server.js':
                 p = os.path.join(root, fn)
                 if p == SW:
                     continue
@@ -138,9 +138,9 @@ def check_no_duplicate_functions(html):
 
 
 def check_i18n_keys(html):
-    """Every data-i18n / data-i18n-placeholder / data-i18n-aria-label key must exist in EN and AR,
-    and no JS reference to i18n[x].key may be undefined. v52 found 22 keys that silently rendered
-    blank because nothing checked this."""
+    """Every data-i18n / data-i18n-placeholder / data-i18n-aria-label key must exist in EN, AR, and RU,
+    every placeholder {name} must match across all 3 languages, and no JS reference to i18n[x].key may
+    be undefined. v52 found 22 keys that silently rendered blank; v67 upgrades this gate to EN=AR=RU."""
     i = html.find('const i18n = {')
     if i < 0:
         fail('i18n object not found')
@@ -158,28 +158,61 @@ def check_i18n_keys(html):
                 end = n + 1
                 break
     obj = body[start:end]
-    a = obj.index('en: {')
-    b = obj.index('ar: {')
 
-    def keys(t):
-        return set(re.findall(r'([A-Za-z0-9_]+)\s*:\s*["\'`]', t))
+    fd, tmp = tempfile.mkstemp(suffix='.js', prefix='abdo-i18n-gate-')
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            f.write('const i18n = ' + obj + ';\nprocess.stdout.write(JSON.stringify(i18n));\n')
+        r = subprocess.run(['node', tmp], capture_output=True, text=True)
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
 
-    en, ar = keys(obj[a:b]), keys(obj[b:])
-    en -= {'End', 'menu'}   # punctuation/keywords caught inside nested objects, not real keys
-    ar -= {'End', 'menu'}
-    for k in sorted(en - ar):
-        fail(f'i18n: {k} exists in EN but not in AR')
-    for k in sorted(ar - en):
-        fail(f'i18n: {k} exists in AR but not in EN')
+    if r.returncode != 0:
+        fail('i18n: failed to parse const i18n in Node: ' + (r.stderr or r.stdout).strip())
+        return
+
+    parsed = json.loads(r.stdout)
+    langs = ('en', 'ar', 'ru')
+    for lg in langs:
+        if lg not in parsed or not isinstance(parsed[lg], dict):
+            fail(f'i18n: missing language block "{lg}"')
+            return
+
+    en_keys = set(parsed['en'].keys())
+    ar_keys = set(parsed['ar'].keys())
+    ru_keys = set(parsed['ru'].keys())
+
+    for lg, ks in (('AR', ar_keys), ('RU', ru_keys)):
+        for k in sorted(en_keys - ks):
+            fail(f'i18n: {k} exists in EN but not in {lg}')
+        for k in sorted(ks - en_keys):
+            fail(f'i18n: {k} exists in {lg} but not in EN')
+
+    ph_re = re.compile(r'\{([A-Za-z0-9_]+)\}')
+    ph_mismatch = 0
+    for k in sorted(en_keys & ar_keys & ru_keys):
+        for lg in langs:
+            if not isinstance(parsed[lg][k], str) or not parsed[lg][k].strip():
+                fail(f'i18n: {lg}.{k} is empty')
+        en_ph = sorted(ph_re.findall(parsed['en'][k]))
+        for lg in ('ar', 'ru'):
+            lg_ph = sorted(ph_re.findall(parsed[lg][k]))
+            if en_ph != lg_ph:
+                ph_mismatch += 1
+                fail(f'i18n: placeholder mismatch on {lg}.{k}: expected {en_ph}, got {lg_ph}')
+
     used = set(re.findall(r'data-i18n="([^"]+)"', html))
     used |= set(re.findall(r'data-i18n-placeholder="([^"]+)"', html))
     used |= set(re.findall(r'data-i18n-aria-label="([^"]+)"', html))
     used |= set(re.findall(r'i18n\[(?:currentLang|lang)\]\.([A-Za-z0-9_]+)', html))
-    missing = sorted(k for k in used if k not in en)
+    missing = sorted(k for k in used if k not in en_keys)
     for k in missing:
         fail(f'i18n: {k} is referenced but has no string')
-    if not missing and not (en ^ ar):
-        NOTE.append(f'i18n: {len(en)} keys, EN=AR complete, every reference resolves')
+    if not missing and not (en_keys ^ ar_keys) and not (en_keys ^ ru_keys) and ph_mismatch == 0:
+        NOTE.append(f'i18n: {len(en_keys)} keys, EN=AR=RU complete + placeholders verified, every reference resolves')
 
 
 def check_time_logic():

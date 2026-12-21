@@ -9,3 +9,7 @@ tools/handoff/push-config.php
 # python bytecode from tools/ (gates and test suites import each other)
 __pycache__/
 *.pyc
+
+# Node.js dev server dependencies
+node_modules/
+
