@@ -6,9 +6,10 @@
 // screen offline. So: required files use addAll (all-or-nothing, install fails -> the old worker
 // keeps serving and we fix the deploy), optional files are best-effort.
 
-// v67 release: Layer 3 complete Russian (ru) UI, NLP dates, emails & EN=AR=RU parity
-const VERSION = 'v67';
+// v68 release: iOS Standalone PWA viewport, sidebar auto-close, task/sync reliability & UI CDN SWR
+const VERSION = 'v68';
 const CACHE_NAME = 'alfaz-todo-' + VERSION;
+const UI_CDN_ORIGINS = ['https://cdn.tailwindcss.com', 'https://cdnjs.cloudflare.com'];
 
 self.addEventListener('message', event => {
   if (event && event.data && event.data.type === 'GET_VERSION' && event.ports && event.ports[0]) {
@@ -46,7 +47,28 @@ self.addEventListener('fetch', event => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin) {
+    if (UI_CDN_ORIGINS.includes(url.origin)) {
+      event.respondWith((async () => {
+        const cache = await caches.open(CACHE_NAME);
+        const cached = await cache.match(req);
+        const networkPromise = fetch(req).then(res => {
+          if (res && (res.ok || res.type === 'opaque')) {
+            cache.put(req, res.clone()).catch(() => {});
+          }
+          return res;
+        }).catch(() => null);
+        if (cached) {
+          event.waitUntil(networkPromise);
+          return cached;
+        }
+        const fresh = await networkPromise;
+        if (fresh) return fresh;
+        return Response.error();
+      })());
+    }
+    return;
+  }
   if (url.pathname.endsWith('.php')) return;
 
   // HTML and navigations: network first, cache as the offline fallback. Never serve a cached

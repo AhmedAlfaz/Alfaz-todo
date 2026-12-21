@@ -65,8 +65,7 @@
       };
     }
   </script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
-  <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <style>
     /* Fallback if Tailwind CDN fails on mobile PWA */
     .hidden { display: none !important; }
@@ -87,7 +86,8 @@
     #auth-modal.hidden,
     #account-modal.hidden,
     #khatmah-modal.hidden { display: none !important; visibility: hidden !important; pointer-events: none !important; }
-    html, body { margin: 0; min-height: 100%; background-color: #f9fafb; box-sizing: border-box; }
+    :root { --app-vh: 100dvh; }
+    html, body { margin: 0; width: 100%; height: 100%; height: 100dvh; height: var(--app-vh, 100dvh); min-height: 100%; overflow: hidden; overscroll-behavior: none; background-color: #f9fafb; box-sizing: border-box; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       transition: background-color 0.3s ease, color 0.3s ease;
@@ -106,7 +106,7 @@
     .items-center { align-items: center; }
     .justify-between { justify-content: space-between; }
     .justify-center { justify-content: center; }
-    .h-screen { height: 100vh; height: 100dvh; }
+    body.h-screen, .h-screen { height: 100vh; height: 100dvh; height: var(--app-vh, 100dvh); }
     .overflow-hidden { overflow: hidden; }
     .overflow-y-auto { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
     .fixed { position: fixed; }
@@ -173,7 +173,7 @@
     #task-list { padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
     #occasions-month-list { margin-bottom: 24px; }
     @media (min-width: 768px) { .bottom-nav { left: 16rem; right: 0; } [dir="rtl"] .bottom-nav { left: 0; right: 16rem; } #app-main { padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px)); } #task-list { padding-bottom: 64px; } }
-    #sidebar { width: 16rem; height: 100vh; height: 100dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; background: #fff; border-right: 1px solid #e5e7eb; }
+    #sidebar { width: 16rem; height: 100vh; height: 100dvh; height: var(--app-vh, 100dvh); overflow-y: auto; -webkit-overflow-scrolling: touch; background: #fff; border-right: 1px solid #e5e7eb; }
     [dir="rtl"] #sidebar { border-right: none; border-left: 1px solid #e5e7eb; }
     main { flex: 1; background: #f9fafb; }
     .dark body, .dark { background-color: #111827; color: #e5e7eb; }
@@ -199,7 +199,7 @@
     .mobile-overlay { display: none; }
     @media (max-width: 767.98px) {
       .view-section { padding-top: 2.875rem !important; }
-      #sidebar.sidebar { transform: translateX(-100%); position: fixed; left: 0; right: auto; top: 0; z-index: 50; height: 100vh; height: 100dvh; padding-top: env(safe-area-inset-top, 0px); box-sizing: border-box; }
+      #sidebar.sidebar { transform: translateX(-100%); position: fixed; left: 0; right: auto; top: 0; z-index: 50; height: 100vh; height: 100dvh; height: var(--app-vh, 100dvh); padding-top: env(safe-area-inset-top, 0px); box-sizing: border-box; }
       #sidebar.sidebar.open { transform: translateX(0) !important; }
       [dir="rtl"] #sidebar.sidebar { left: auto !important; right: 0 !important; transform: translateX(100%); }
       [dir="rtl"] #sidebar.sidebar.open { left: auto !important; right: 0 !important; transform: translateX(0) !important; }
@@ -305,7 +305,7 @@
   <script src="push/client.js" defer></script>
 </head>
 
-<body class="bg-gray-50 flex h-screen overflow-hidden text-gray-800 transition-all duration-300">
+<body class="bg-gray-50 flex h-screen overflow-hidden text-gray-800 transition-colors duration-300">
   <noscript>
     <div style="padding:1.5rem;max-width:42rem;margin:0 auto;font-family:system-ui,sans-serif;line-height:1.6">
       <h1>ABDO (عبده) — Offline-First Islamic Tasks, Planner &amp; Azan Reminders</h1>
@@ -442,7 +442,7 @@
       </button>
 
       <p id="app-version" class="mt-auto pt-3 text-center text-[11px] text-gray-400 dark:text-gray-500 border-t border-gray-100 dark:border-gray-700/60 select-all">
-        <span data-i18n="appVersionLabel">App version</span>: <span id="app-version-num">v67</span>
+        <span data-i18n="appVersionLabel">App version</span>: <span id="app-version-num">v68</span>
       </p>
     </div>
 
@@ -555,7 +555,7 @@
               <i class="fas fa-microphone text-base" id="mic-icon"></i>
             </button>
           </div>
-          <button type="button" onclick="saveCurrentTask()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2.5 rounded-xl text-sm transition flex-shrink-0 flex items-center shadow-sm">
+          <button type="button" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="saveCurrentTask()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2.5 rounded-xl text-sm transition flex-shrink-0 flex items-center shadow-sm">
             <span data-i18n="addBtn">Add</span>
           </button>
         </div>
@@ -1698,8 +1698,64 @@
   <!-- ==================== JAVASCRIPT ==================== -->
   <script src="data/adhkar-catalog.js"></script>
   <script>
-    const APP_VERSION = 'v67';
+    const APP_VERSION = 'v68';
     window.ABDO_APP_VERSION = APP_VERSION;
+    (function installIOSViewportStabilizer() {
+      let vpTimer = null;
+      function isIosEditableFocused() {
+        const el = document.activeElement;
+        if (!el) return false;
+        const tag = (el.tagName || '').toUpperCase();
+        return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable === true;
+      }
+      function syncIosViewportHeight(resetScroll) {
+        try {
+          const editing = isIosEditableFocused();
+          const vv = window.visualViewport;
+          const h = (vv && vv.height > 0 && !editing)
+            ? Math.round(vv.height)
+            : Math.round(window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 0);
+          if (h > 200 && document.documentElement) {
+            document.documentElement.style.setProperty('--app-vh', h + 'px');
+          }
+          if (resetScroll && !editing) {
+            if (window.scrollX !== 0 || window.scrollY !== 0) window.scrollTo(0, 0);
+            if (document.documentElement && document.documentElement.scrollTop !== 0) document.documentElement.scrollTop = 0;
+            if (document.body && document.body.scrollTop !== 0) document.body.scrollTop = 0;
+          }
+        } catch (e) {}
+      }
+      function scheduleIosViewportStabilize(delayMs, resetScroll) {
+        if (vpTimer) clearTimeout(vpTimer);
+        vpTimer = setTimeout(() => { syncIosViewportHeight(resetScroll); }, delayMs);
+      }
+      syncIosViewportHeight(true);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', () => {
+          syncIosViewportHeight(!isIosEditableFocused());
+        }, { passive: true });
+        window.visualViewport.addEventListener('scroll', () => {
+          if (!isIosEditableFocused() && (window.scrollY !== 0 || window.scrollX !== 0)) {
+            scheduleIosViewportStabilize(60, true);
+          }
+        }, { passive: true });
+      }
+      window.addEventListener('resize', () => scheduleIosViewportStabilize(60, !isIosEditableFocused()), { passive: true });
+      window.addEventListener('orientationchange', () => {
+        syncIosViewportHeight(true);
+        scheduleIosViewportStabilize(250, true);
+      }, { passive: true });
+      window.addEventListener('pageshow', () => {
+        syncIosViewportHeight(true);
+        scheduleIosViewportStabilize(150, true);
+      }, { passive: true });
+      document.addEventListener('focusout', () => {
+        scheduleIosViewportStabilize(120, true);
+      }, { passive: true });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) scheduleIosViewportStabilize(120, true);
+      });
+    })();
     // ===== MULTI-LANGUAGE FOUNDATION =====
     const SUPPORTED_LANGS = ['en', 'ar', 'ru'];
     const LANG_META = {
@@ -1901,6 +1957,7 @@
         voiceError: "Microphone access denied", voiceNoSpeech: "No speech detected",
         noReminder: "No reminder", reminderAtTime: "At time", reminderBefore: "min before",
         taskReminder: "⏰ Reminder: {task}", taskDueNow: "⏰ {task} is due now!",
+        taskAddedToast: "✅ Task added!", taskSaveFailed: "⚠️ Could not save task to device storage. Please free up space or export a backup.",
         nlParsed: "✅ Task added! ({date}{time})",
         addBtn: "Add", nlDetected: "Detected: {info}", editTask: "Edit Task",
         dueDateLabel: "Due Date", dueTimeLabel: "Due Time", priorityLabel: "Priority",
@@ -2133,6 +2190,7 @@
         voiceError: "تم رفض الوصول إلى الميكروفون", voiceNoSpeech: "لم يتم اكتشاف صوت",
         noReminder: "بدون تذكير", reminderAtTime: "عند الموعد", reminderBefore: "دقيقة قبل",
         taskReminder: "⏰ تذكير: {task}", taskDueNow: "⏰ حان موعد {task}!",
+        taskAddedToast: "✅ تمت إضافة المهمة!", taskSaveFailed: "⚠️ تعذّر حفظ المهمة في تخزين الجهاز. يرجى تفريغ مساحة أو تصدير نسخة احتياطية.",
         nlParsed: "✅ تمت إضافة المهمة! ({date}{time})",
         addBtn: "إضافة", nlDetected: "تم اكتشاف: {info}", editTask: "تعديل المهمة",
         dueDateLabel: "تاريخ الاستحقاق", dueTimeLabel: "وقت الاستحقاق", priorityLabel: "الأولوية",
@@ -2364,6 +2422,7 @@
         voiceError: "Доступ к микрофону запрещён", voiceNoSpeech: "Речь не распознана",
         noReminder: "Без напоминания", reminderAtTime: "В назначенное время", reminderBefore: "мин до",
         taskReminder: "⏰ Напоминание: {task}", taskDueNow: "⏰ Пора выполнить: {task}!",
+        taskAddedToast: "✅ Задача добавлена!", taskSaveFailed: "⚠️ Не удалось сохранить задачу в памяти устройства. Освободите место или сохраните резервную копию.",
         nlParsed: "✅ Задача добавлена! ({date}{time})",
         addBtn: "Добавить", nlDetected: "Распознано: {info}", editTask: "Редактировать задачу",
         dueDateLabel: "Дата", dueTimeLabel: "Время", priorityLabel: "Приоритет",
@@ -2846,7 +2905,7 @@
       const box = document.getElementById('backup-restore-confirm');
       if (box) box.classList.add('hidden');
       showToast(i18n[currentLang].restoreDone || '✅ Backup restored. Reloading…', 'success');
-      setTimeout(() => { window.location.href = window.location.pathname + '?v=67&t=' + Date.now(); }, 900);
+      setTimeout(() => { window.location.href = window.location.pathname + '?v=68&t=' + Date.now(); }, 900);
     }
     function importBackupFromFile(input) {
       const file = input && input.files && input.files[0];
@@ -2890,6 +2949,7 @@
       reader.readAsText(file);
     }
     function openBackupModal() {
+      closeSidebarIfOpen();
       const mod = document.getElementById('backup-modal');
       if (!mod) return;
       cancelPendingRestore();
@@ -2918,6 +2978,7 @@
       cancelPendingRestore();
       const mod = document.getElementById('backup-modal');
       if (mod) mod.classList.add('hidden');
+      syncMobileMenuFab();
     }
     function hasAnyWorkspaceData() {
       return (tasks || []).length > 0 || (userPlans || []).length > 0 || (workoutLogs || []).length > 0 || (mealEntries || []).length > 0 || (customLibraryItems || []).length > 0;
@@ -3768,14 +3829,21 @@
     window.addEventListener('load', bootApp);
 
     function checkForAppUpdate() {
+      closeSidebarIfOpen();
       showToast(i18n[currentLang].checkingUpdateToast || '🔄 Checking for updates & reloading...', 'info');
-      const go = () => { window.location.href = window.location.pathname + '?v=67&t=' + Date.now(); };
+      const go = () => { window.location.href = window.location.pathname + '?v=68&t=' + Date.now(); };
       const wipe = (typeof caches !== 'undefined')
-        ? caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k)))).catch(() => {})
+        ? caches.keys().then(keys => Promise.all(keys.filter(k => !/onesignal/i.test(k)).map(k => caches.delete(k)))).catch(() => {})
         : Promise.resolve();
       wipe.then(() => {
         if ('serviceWorker' in navigator) {
-          return navigator.serviceWorker.getRegistrations().then(regs => Promise.all(regs.map(r => r.unregister().catch(() => {}))));
+          return navigator.serviceWorker.getRegistrations().then(regs => Promise.all(
+            regs.filter(r => {
+              const scope = (r && r.scope) || '';
+              const scriptUrl = (r && ((r.active && r.active.scriptURL) || (r.waiting && r.waiting.scriptURL) || (r.installing && r.installing.scriptURL))) || '';
+              return scope.indexOf('/push/onesignal') === -1 && !/onesignal/i.test(scriptUrl);
+            }).map(r => r.unregister().catch(() => {}))
+          ));
         }
       }).finally(() => setTimeout(go, 400));
     }
@@ -3961,6 +4029,7 @@
     }
 
     function openAudioStudioModal() {
+      closeSidebarIfOpen();
       const adhEl = document.getElementById('setting-adhkar-tone');
       const taskEl = document.getElementById('setting-task-tone');
       if (adhEl) adhEl.value = audioSettings.adhkar_tone;
@@ -3974,6 +4043,7 @@
     function closeAudioStudioModal() {
       const mod = document.getElementById('audio-studio-modal');
       if (mod) mod.classList.add('hidden');
+      syncMobileMenuFab();
     }
 
     function initSmartList() {
@@ -4013,6 +4083,15 @@
         if (fab) fab.classList.remove('hidden');
       }
     }
+    function closeSidebarIfOpen() {
+      if (sidebarOpen) toggleSidebar();
+    }
+    function syncMobileMenuFab() {
+      if (!sidebarOpen) {
+        const fab = document.getElementById('mobile-menu-btn');
+        if (fab) fab.classList.remove('hidden');
+      }
+    }
 
     // ===== DARK MODE =====
     function toggleDarkMode() {
@@ -4038,6 +4117,7 @@
       } catch (e) { return false; }
     }
     function requestNotificationPermission() {
+      closeSidebarIfOpen();
       unlockMobileAudio();
       if (isIOSDevice && !isStandalonePWA()) {
         showToast('📲 ' + (i18n[currentLang].installIOSHint || 'On iPhone/iPad: tap Share ⬆️ then "Add to Home Screen"'), 'info');
@@ -4571,26 +4651,38 @@
         updated_ms: nowMs
       };
       tasks.unshift(task);
-      persistTasks();
+      const savedOk = persistTasks();
       clearTaskInputs();
+      try { if (typeof inp.blur === 'function') inp.blur(); } catch (e) {}
       const badge = document.getElementById('nl-badge');
       if (badge) badge.classList.add('hidden');
-      let toastMsg = '✅ Task added!';
+      renderActiveSmartList();
+      if (!savedOk) {
+        showToast(tr('taskSaveFailed', '⚠️ Could not save task to device storage. Please free up space or export a backup.'), 'error');
+        return;
+      }
+      let toastMsg = tr('taskAddedToast', '✅ Task added!');
       if (nlDate || nlTime) {
         const dateStr = nlDate ? nlDate + ' ' : '';
         const timeStr = nlTime ? nlTime : '';
         const fmt = i18n[currentLang].nlParsed || "✅ Task added! ({date}{time})";
         toastMsg = fmt.replace('{date}', dateStr).replace('{time}', timeStr).trim();
       }
-      renderActiveSmartList(); showToast(toastMsg, 'success');
+      showToast(toastMsg, 'success');
       try { if ((reminderVal !== '' || dueTime) && window.__abdoPush) window.__abdoPush.markInterested(); } catch (e) {}
       setTimeout(() => checkTaskReminders(new Date()), 500);
     }
 
     function addTask(e) {
-      if (e.key === 'Enter' && !e.shiftKey) {
+      if (!e) return;
+      const isEnter = (e.key === 'Enter' || e.keyCode === 13);
+      if (isEnter && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
         saveCurrentTask();
+        const inp = document.getElementById('task-input');
+        if (inp && typeof inp.blur === 'function') {
+          try { inp.blur(); } catch (err) {}
+        }
       }
     }
 
@@ -5404,6 +5496,7 @@
     const isInAppBrowser = /FBAN|FBAV|Instagram|WhatsApp|Line\/|MicroMessenger|TikTok|Snapchat|Twitter|LinkedInApp|;\s*wv\)/i.test(navigator.userAgent || '');
 
     function openInstallGuideModal(mode) {
+      closeSidebarIfOpen();
       const mod = document.getElementById('install-guide-modal');
       if (!mod) return;
       const t = i18n[currentLang] || i18n.en;
@@ -5430,6 +5523,7 @@
     function closeInstallGuideModal() {
       const mod = document.getElementById('install-guide-modal');
       if (mod) mod.classList.add('hidden');
+      syncMobileMenuFab();
     }
 
     function syncInstallButtonVisibility() {
@@ -5472,6 +5566,7 @@
       syncInstallButtonVisibility();
     }
     function installApp() {
+      closeSidebarIfOpen();
       if (isInAppBrowser) {
         openInstallGuideModal('inapp');
         return;
@@ -9703,6 +9798,7 @@
     let syncInFlight = false;
     let syncTimer = null;
     let syncApplyingRemote = false;
+    let localMutationSeq = 0;
     let syncStatusState = 'synced';
     let abdoApiConfig = {
       url: 'abdo-api.php',
@@ -9734,6 +9830,7 @@
           }
           if (this !== window.localStorage || syncApplyingRemote) return;
           if (SYNC_KV_KEYS.indexOf(k) > -1) {
+            localMutationSeq++;
             try {
               const meta = JSON.parse(origSet ? (localStorage.getItem(SYNC_KV_META_KEY) || '{}') : '{}') || {};
               meta[k] = Date.now();
@@ -9748,6 +9845,7 @@
             k === 'alfatore_tasks' || k === 'alfaz_plans' || k === 'alfaz_custom_lib' ||
             WELLNESS_COLLECTION_KEYS.indexOf(k) > -1
           ) {
+            localMutationSeq++;
             try { origSet.call(window.localStorage, 'alfaz_sync_pending', '1'); } catch (e) {}
             scheduleCloudSync();
             if (k === 'alfatore_tasks' || k === 'alfaz_plans') {
@@ -9801,6 +9899,7 @@
 
     function recordSyncDelete(kind, id) {
       if (!authToken || !id) return;
+      localMutationSeq++;
       try {
         const list = JSON.parse(localStorage.getItem(SYNC_TOMB_KEY) || '[]') || [];
         list.push({ kind: kind, id: String(id), deleted_ms: Date.now() });
@@ -9873,6 +9972,7 @@
       syncInFlight = true;
       syncStatusState = 'syncing';
       updateAuthUiState();
+      let needsFollowupSync = false;
 
       try {
         const sinceMs = parseInt(localStorage.getItem(SYNC_SINCE_KEY) || '0', 10) || 0;
@@ -9904,6 +10004,8 @@
           }
         });
 
+        const seqAtStart = localMutationSeq;
+        const sentTombCount = tombs.length;
         const resp = await abdoApiCall('sync', {
           since_ms: sinceMs,
           tasks: tRes.delta,
@@ -9955,8 +10057,17 @@
           localStorage.setItem(SYNC_KV_META_KEY, JSON.stringify(kvMeta));
           localStorage.setItem(SYNC_FP_KEY, JSON.stringify(fpMap));
           localStorage.setItem(SYNC_SINCE_KEY, String(resp.server_ms || nowMs));
-          localStorage.setItem(SYNC_TOMB_KEY, '[]');
-          localStorage.removeItem('alfaz_sync_pending');
+          if (localMutationSeq !== seqAtStart) {
+            needsFollowupSync = true;
+            try {
+              const curTombs = JSON.parse(localStorage.getItem(SYNC_TOMB_KEY) || '[]') || [];
+              localStorage.setItem(SYNC_TOMB_KEY, JSON.stringify(curTombs.slice(sentTombCount)));
+            } catch (e) {}
+            localStorage.setItem('alfaz_sync_pending', '1');
+          } else {
+            localStorage.setItem(SYNC_TOMB_KEY, '[]');
+            localStorage.removeItem('alfaz_sync_pending');
+          }
 
           if (resp.user) {
             authUser = resp.user;
@@ -9978,6 +10089,7 @@
         if (manualToast) showToast('⚠️ ' + (err.message || 'Sync error'), 'error');
       } finally {
         syncInFlight = false;
+        if (needsFollowupSync) scheduleCloudSync();
       }
     }
 
@@ -10149,7 +10261,7 @@
     }
 
     function openAuthModal(mode = 'login') {
-      if (sidebarOpen) toggleSidebar();
+      closeSidebarIfOpen();
       switchAuthMode(mode);
       const mod = document.getElementById('auth-modal');
       if (mod) {
@@ -10162,11 +10274,12 @@
       const mod = document.getElementById('auth-modal');
       if (mod) mod.classList.add('hidden');
       setAuthError('');
+      syncMobileMenuFab();
     }
 
     function openAccountModal() {
       if (!authToken || !authUser) { openAuthModal('login'); return; }
-      if (sidebarOpen) toggleSidebar();
+      closeSidebarIfOpen();
       updateAuthUiState();
       const delBox = document.getElementById('delete-account-box');
       if (delBox) delBox.classList.add('hidden');
@@ -10182,6 +10295,7 @@
     function closeAccountModal() {
       const mod = document.getElementById('account-modal');
       if (mod) mod.classList.add('hidden');
+      syncMobileMenuFab();
     }
 
     function toggleAuthPassVis() {

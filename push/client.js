@@ -552,8 +552,6 @@
     loadSiteConfig(function (j) {
       var url = canonicalUrl(j);
       try { window.__abdoSite = { installUrl: url, canonical: sameOrigin(url) }; } catch (e) {}
-      var btn = document.getElementById('share-app-btn');
-      if (btn) btn.addEventListener('click', function () { shareApp(); });
       // On a non-canonical origin, send installs to the one that can do push - as one button,
       // not a banner, so nobody is nagged on open.
       var nonCanonical = !!j.installUrl && !sameOrigin(j.installUrl);
@@ -574,6 +572,7 @@
     try { return new URL(u, location.href).origin === location.origin; } catch (e) { return true; }
   }
   window.shareApp = function () {
+    if (typeof closeSidebarIfOpen === 'function') closeSidebarIfOpen();
     var fire = function (u) {
       if (navigator.share) { navigator.share({ title: appDisplayName(currentLang), url: u }).catch(function () {}); return; }
       var done = function () { try { showToast('🔗 ' + (i18n[currentLang].copiedLink || 'Link copied'), 'success'); } catch (e) {} };
@@ -601,7 +600,7 @@
     try {
       var el = document.getElementById('app-version-num');
       if (!el) return;
-      var ver = (window.__abdoPushVersion || window.ABDO_APP_VERSION || 'v67');
+      var ver = (window.__abdoPushVersion || window.ABDO_APP_VERSION || 'v68');
       var state = ls(STATE_KEY);
       var label = state === 'on' ? 'alerts ON' : (state === 'off' ? 'alerts OFF' : 'not asked');
       var sdk = !cfg ? 'no config here' : (!window.OneSignal ? 'sdk missing' : 'sdk loading');
