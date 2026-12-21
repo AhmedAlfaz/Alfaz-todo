@@ -601,7 +601,7 @@
     try {
       var el = document.getElementById('app-version-num');
       if (!el) return;
-      var ver = (window.__abdoPushVersion || window.ABDO_APP_VERSION || 'v66');
+      var ver = (window.__abdoPushVersion || window.ABDO_APP_VERSION || 'v67');
       var state = ls(STATE_KEY);
       var label = state === 'on' ? 'alerts ON' : (state === 'off' ? 'alerts OFF' : 'not asked');
       var sdk = !cfg ? 'no config here' : (!window.OneSignal ? 'sdk missing' : 'sdk loading');
@@ -638,6 +638,7 @@
                             maybeAsk: maybeAsk, enable: enable, disable: disable, requestAndEnable: requestAndEnable,
                             isIOSNonStandalone: function () { return isIOSDeviceUA() && !isStandaloneMode(); } };
     } catch (e) {}
+    if (typeof updateNotifButton === 'function') { try { updateNotifButton(); } catch (e) {} }
     initOneSignal();
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) {
