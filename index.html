@@ -158,6 +158,7 @@
       width: 100%;
       height: 100vh;
       height: 100dvh;
+      height: var(--app-vh, 100dvh);
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
       box-sizing: border-box;
@@ -272,7 +273,9 @@
     .mic-stop-active { background-color: #ef4444 !important; color: #ffffff !important; animation: micStopPulse 1.4s infinite; }
     #compass-dial { will-change: transform; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
     @supports (-webkit-touch-callout: none) {
-      input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="search"], textarea, select {
+      input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+      textarea,
+      select {
         font-size: 16px !important;
       }
       .dt-picker-wrap input[type="date"],
@@ -442,7 +445,7 @@
       </button>
 
       <p id="app-version" class="mt-auto pt-3 text-center text-[11px] text-gray-400 dark:text-gray-500 border-t border-gray-100 dark:border-gray-700/60 select-all">
-        <span data-i18n="appVersionLabel">App version</span>: <span id="app-version-num">v68</span>
+        <span data-i18n="appVersionLabel">App version</span>: <span id="app-version-num">v69</span>
       </p>
     </div>
 
@@ -551,11 +554,11 @@
           <div id="task-input-box" onclick="expandTaskComposer()" class="task-input-box flex-1 min-w-0 flex items-center rounded-xl px-3 py-1.5">
             <i class="fas fa-plus text-blue-500 me-2.5 text-sm flex-shrink-0"></i>
             <textarea id="task-input" rows="1" enterkeyhint="done" onfocus="expandTaskComposer(); autoResizeTextarea(this)" onkeydown="addTask(event)" oninput="autoResizeTextarea(this); onTaskInputChanged(this.value)" data-i18n-placeholder="addTaskPlaceholder" placeholder="Add a task (Press Enter to save)" class="auto-task-textarea bg-transparent border-none focus:outline-none w-full text-base placeholder-gray-400 dark:placeholder-gray-500 text-gray-800 dark:text-white pe-2"></textarea>
-            <button type="button" id="mic-btn" onclick="expandTaskComposer(); toggleVoiceInput()" title="Voice input" class="text-gray-400 hover:text-blue-500 dark:hover:text-blue-400 transition w-8 h-8 flex items-center justify-center rounded-lg flex-shrink-0">
+            <button type="button" id="mic-btn" onclick="event.stopPropagation(); expandTaskComposer(); toggleVoiceInput()" title="Voice input" class="text-gray-400 hover:text-blue-500 dark:hover:text-blue-400 transition w-8 h-8 flex items-center justify-center rounded-lg flex-shrink-0">
               <i class="fas fa-microphone text-base" id="mic-icon"></i>
             </button>
           </div>
-          <button type="button" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="saveCurrentTask()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2.5 rounded-xl text-sm transition flex-shrink-0 flex items-center shadow-sm">
+          <button type="button" data-ios-submit onclick="saveCurrentTask()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2.5 rounded-xl text-sm transition flex-shrink-0 flex items-center shadow-sm">
             <span data-i18n="addBtn">Add</span>
           </button>
         </div>
@@ -955,7 +958,7 @@
         </label>
         <div class="flex gap-2 mb-4" id="plan-color-row"></div>
         <div class="flex gap-2">
-          <button type="button" onclick="savePlanModal()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-xl font-medium text-sm" data-i18n="save">Save</button>
+          <button type="button" data-ios-submit onclick="savePlanModal()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-xl font-medium text-sm" data-i18n="save">Save</button>
           <button type="button" onclick="closePlanModal()" class="flex-1 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 py-2.5 rounded-xl font-medium text-sm" data-i18n="cancel">Cancel</button>
         </div>
       </div>
@@ -1036,7 +1039,7 @@
         </div>
         <div class="flex justify-end gap-3 pt-2 border-t border-gray-100 dark:border-gray-700">
           <button type="button" onclick="closeEditModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition" data-i18n="cancel">Cancel</button>
-          <button type="button" onclick="saveEditedTask()" class="px-5 py-2 rounded-xl text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition" data-i18n="save">Save</button>
+          <button type="button" data-ios-submit onclick="saveEditedTask()" class="px-5 py-2 rounded-xl text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition" data-i18n="save">Save</button>
         </div>
       </div>
     </div>
@@ -1076,7 +1079,7 @@
         </div>
         <div class="flex justify-end gap-3 pt-2 border-t border-gray-100 dark:border-gray-700">
           <button type="button" onclick="closeCustomDuaModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition" data-i18n="cancel">Cancel</button>
-          <button type="button" onclick="saveCustomDua()" class="px-5 py-2 rounded-xl text-sm font-medium bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition" data-i18n="save">Save</button>
+          <button type="button" data-ios-submit onclick="saveCustomDua()" class="px-5 py-2 rounded-xl text-sm font-medium bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition" data-i18n="save">Save</button>
         </div>
       </div>
     </div>
@@ -1156,7 +1159,7 @@
 
         <div class="flex justify-end gap-3 pt-3 border-t border-gray-100 dark:border-gray-700">
           <button type="button" onclick="closeKhatmahModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition" data-i18n="cancel">Cancel</button>
-          <button type="button" onclick="saveKhatmahPlan()" class="px-5 py-2 rounded-xl text-sm font-medium bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition" data-i18n="startKhatmahBtn">Start Khatmah</button>
+          <button type="button" data-ios-submit onclick="saveKhatmahPlan()" class="px-5 py-2 rounded-xl text-sm font-medium bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition" data-i18n="startKhatmahBtn">Start Khatmah</button>
         </div>
       </div>
     </div>
@@ -1677,6 +1680,13 @@
             <i class="fas fa-right-from-bracket"></i>
             <span data-i18n="signOutBtn">Sign Out</span>
           </button>
+          <div id="signout-offline-confirm" class="hidden p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 space-y-2.5">
+            <p class="text-xs font-medium text-amber-900 dark:text-amber-200 leading-relaxed" data-i18n="signOutOfflineConfirm">You are offline. Unsynced changes on this device will be cleared on sign-out. Continue?</p>
+            <div class="flex items-center gap-2 pt-1">
+              <button type="button" onclick="cancelOfflineSignOut()" class="flex-1 min-h-[40px] bg-white dark:bg-gray-700 hover:bg-gray-100 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-600 py-2 px-3 rounded-lg text-xs font-semibold transition" data-i18n="cancel">Cancel</button>
+              <button type="button" onclick="signOutAccount(true)" class="flex-1 min-h-[40px] bg-amber-600 hover:bg-amber-700 text-white py-2 px-3 rounded-lg text-xs font-bold transition" data-i18n="signOutBtn">Sign Out</button>
+            </div>
+          </div>
         </div>
 
         <div class="mt-5 pt-4 border-t border-gray-200 dark:border-gray-700">
@@ -1687,7 +1697,7 @@
           <div id="delete-account-box" class="hidden mt-3 p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 space-y-2.5">
             <p class="text-xs text-red-700 dark:text-red-300 leading-relaxed" data-i18n="deleteAccountWarn">Permanently deletes your ABDO account and all cloud data. Type DELETE below to confirm.</p>
             <input type="text" id="delete-confirm-input" dir="ltr" placeholder="DELETE" class="w-full px-3 py-2 rounded-lg border border-red-300 dark:border-red-700 bg-white dark:bg-gray-800 text-sm font-mono text-gray-900 dark:text-white focus:outline-none">
-            <button type="button" onclick="confirmDeleteAccount()" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 rounded-lg text-xs transition" data-i18n="confirmDeleteBtn">Permanently Delete Account</button>
+            <button type="button" data-ios-submit onclick="confirmDeleteAccount()" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 rounded-lg text-xs transition" data-i18n="confirmDeleteBtn">Permanently Delete Account</button>
           </div>
         </div>
       </div>
@@ -1698,9 +1708,9 @@
   <!-- ==================== JAVASCRIPT ==================== -->
   <script src="data/adhkar-catalog.js"></script>
   <script>
-    const APP_VERSION = 'v68';
+    const APP_VERSION = 'v69';
     window.ABDO_APP_VERSION = APP_VERSION;
-    (function installIOSViewportStabilizer() {
+    (function initIosViewportStabilizer() {
       let vpTimer = null;
       function isIosEditableFocused() {
         const el = document.activeElement;
@@ -1708,6 +1718,22 @@
         const tag = (el.tagName || '').toUpperCase();
         return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable === true;
       }
+      function guardIosSubmitTap(ev) {
+        try {
+          const active = document.activeElement;
+          if (!active) return;
+          const activeTag = (active.tagName || '').toUpperCase();
+          if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA') return;
+          const t = ev && ev.target;
+          if (!t || typeof t.closest !== 'function') return;
+          const btn = t.closest('button[type="submit"], button[data-ios-submit]');
+          if (btn && !btn.disabled) {
+            ev.preventDefault();
+          }
+        } catch (e) {}
+      }
+      document.addEventListener('pointerdown', guardIosSubmitTap, { passive: false });
+      document.addEventListener('mousedown', guardIosSubmitTap, { passive: false });
       function syncIosViewportHeight(resetScroll) {
         try {
           const editing = isIosEditableFocused();
@@ -2905,7 +2931,7 @@
       const box = document.getElementById('backup-restore-confirm');
       if (box) box.classList.add('hidden');
       showToast(i18n[currentLang].restoreDone || '✅ Backup restored. Reloading…', 'success');
-      setTimeout(() => { window.location.href = window.location.pathname + '?v=68&t=' + Date.now(); }, 900);
+      setTimeout(() => { window.location.href = window.location.pathname + '?v=69&t=' + Date.now(); }, 900);
     }
     function importBackupFromFile(input) {
       const file = input && input.files && input.files[0];
@@ -3670,6 +3696,25 @@
       collapseTaskComposer();
     }
 
+    // ===== PLATFORM CAPABILITY LAYER =====
+    function isIosWebDevice() {
+      const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+      const plat = (typeof navigator !== 'undefined' && navigator.platform) || '';
+      const mtp = (typeof navigator !== 'undefined' && navigator.maxTouchPoints) || 0;
+      return /iP(hone|od|ad)/i.test(ua) || (plat === 'MacIntel' && mtp > 1);
+    }
+    function isCapacitorNative() {
+      const win = typeof window !== 'undefined' ? window : globalThis;
+      return !!(win && win.Capacitor && typeof win.Capacitor.isNativePlatform === 'function' && win.Capacitor.isNativePlatform());
+    }
+    function supportsReliableWebVoice() {
+      const win = typeof window !== 'undefined' ? window : globalThis;
+      const SR = win && (win.SpeechRecognition || win.webkitSpeechRecognition);
+      if (!SR) return false;
+      if (isIosWebDevice() && !isCapacitorNative()) return false;
+      return true;
+    }
+
     // ===== VOICE INPUT =====
     let recognition = null;
     let isRecording = false;
@@ -3691,8 +3736,13 @@
       setVoiceRecordingUI(false);
     }
     function initVoiceInput() {
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) { const mb = document.getElementById('mic-btn'); if (mb) mb.style.display='none'; return; }
+      if (!supportsReliableWebVoice()) {
+        const mb = document.getElementById('mic-btn');
+        if (mb) mb.style.display = 'none';
+        return;
+      }
+      const win = typeof window !== 'undefined' ? window : globalThis;
+      const SR = win.SpeechRecognition || win.webkitSpeechRecognition;
       recognition = new SR();
       recognition.continuous = true;
       recognition.interimResults = true;
@@ -3700,16 +3750,18 @@
       recognition.onresult = function(ev) {
         const inp = document.getElementById('task-input');
         if (!inp) return;
-        let interim = '';
-        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        let finalTranscript = '';
+        let interimTranscript = '';
+        for (let i = 0; i < ev.results.length; i++) {
           const seg = (ev.results[i][0] && ev.results[i][0].transcript) || '';
           if (ev.results[i].isFinal) {
-            voiceSessionFinal = [voiceSessionFinal.trim(), seg.trim()].filter(Boolean).join(' ');
+            finalTranscript = [finalTranscript, seg.trim()].filter(Boolean).join(' ');
           } else {
-            interim += seg;
+            interimTranscript = [interimTranscript, seg.trim()].filter(Boolean).join(' ');
           }
         }
-        const combined = [voiceBaseText, voiceSessionFinal.trim(), interim.trim()].filter(Boolean).join(' ');
+        voiceSessionFinal = finalTranscript;
+        const combined = [voiceBaseText, finalTranscript, interimTranscript].filter(Boolean).join(' ');
         inp.value = combined;
         autoResizeTextarea(inp);
         onTaskInputChanged(combined);
@@ -3831,7 +3883,7 @@
     function checkForAppUpdate() {
       closeSidebarIfOpen();
       showToast(i18n[currentLang].checkingUpdateToast || '🔄 Checking for updates & reloading...', 'info');
-      const go = () => { window.location.href = window.location.pathname + '?v=68&t=' + Date.now(); };
+      const go = () => { window.location.href = window.location.pathname + '?v=69&t=' + Date.now(); };
       const wipe = (typeof caches !== 'undefined')
         ? caches.keys().then(keys => Promise.all(keys.filter(k => !/onesignal/i.test(k)).map(k => caches.delete(k)))).catch(() => {})
         : Promise.resolve();
@@ -10277,10 +10329,16 @@
       syncMobileMenuFab();
     }
 
+    function cancelOfflineSignOut() {
+      const box = document.getElementById('signout-offline-confirm');
+      if (box) box.classList.add('hidden');
+    }
+
     function openAccountModal() {
       if (!authToken || !authUser) { openAuthModal('login'); return; }
       closeSidebarIfOpen();
       updateAuthUiState();
+      cancelOfflineSignOut();
       const delBox = document.getElementById('delete-account-box');
       if (delBox) delBox.classList.add('hidden');
       const delInp = document.getElementById('delete-confirm-input');
@@ -10293,6 +10351,7 @@
     }
 
     function closeAccountModal() {
+      cancelOfflineSignOut();
       const mod = document.getElementById('account-modal');
       if (mod) mod.classList.add('hidden');
       syncMobileMenuFab();
@@ -10653,13 +10712,18 @@
       updateAuthUiState();
     }
 
-    async function signOutAccount() {
+    async function signOutAccount(confirmedOffline) {
       if (!navigator.onLine) {
-        if (!window.confirm(i18n[currentLang].signOutOfflineConfirm)) return;
+        if (!confirmedOffline) {
+          const box = document.getElementById('signout-offline-confirm');
+          if (box) box.classList.remove('hidden');
+          return;
+        }
       } else {
         try { await syncCloudNow(false); } catch (e) {}
         try { await abdoApiCall('logout', {}); } catch (e) {}
       }
+      cancelOfflineSignOut();
       closeAccountModal();
       wipeLocalWorkspaceForSignOut();
       showToast(i18n[currentLang].authSignedOutToast, 'info');

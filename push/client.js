@@ -600,7 +600,7 @@
     try {
       var el = document.getElementById('app-version-num');
       if (!el) return;
-      var ver = (window.__abdoPushVersion || window.ABDO_APP_VERSION || 'v68');
+      var ver = (window.__abdoPushVersion || window.ABDO_APP_VERSION || 'v69');
       var state = ls(STATE_KEY);
       var label = state === 'on' ? 'alerts ON' : (state === 'off' ? 'alerts OFF' : 'not asked');
       var sdk = !cfg ? 'no config here' : (!window.OneSignal ? 'sdk missing' : 'sdk loading');

@@ -6,8 +6,8 @@
 // screen offline. So: required files use addAll (all-or-nothing, install fails -> the old worker
 // keeps serving and we fix the deploy), optional files are best-effort.
 
-// v68 release: iOS Standalone PWA viewport, sidebar auto-close, task/sync reliability & UI CDN SWR
-const VERSION = 'v68';
+// v69 release: unified iOS Platform Layer, voice capability guard, delegated submit-tap protection & inline offline sign-out confirm
+const VERSION = 'v69';
 const CACHE_NAME = 'alfaz-todo-' + VERSION;
 const UI_CDN_ORIGINS = ['https://cdn.tailwindcss.com', 'https://cdnjs.cloudflare.com'];
 

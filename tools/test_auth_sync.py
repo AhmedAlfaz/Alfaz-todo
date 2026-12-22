@@ -1371,6 +1371,136 @@ console.log('RUSSIAN_L3_OK');
     )
 
 
+def check_ios_platform_layer():
+    with open(HTML, encoding='utf-8') as f:
+        src = f.read()
+
+    if re.search(r'\bwindow\.(?:confirm|alert|prompt)\s*\(', src):
+        fail('index.html still contains native window.confirm / window.alert / window.prompt call')
+        return
+    if not re.search(r'@supports\s*\(-webkit-touch-callout:\s*none\)[\s\S]*?input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\):not\(\[type="range"\]\)[\s\S]*?font-size:\s*16px\s*!important;', src):
+        fail('index.html missing global @supports (-webkit-touch-callout: none) 16px anti-auto-zoom rule')
+        return
+    for sel in (r'#azan-alert-modal\s*\{[^}]*height:\s*var\(--app-vh,\s*100dvh\);',
+                r'#sidebar\s*\{[^}]*height:\s*var\(--app-vh,\s*100dvh\);',
+                r'#sidebar\.sidebar\s*\{[^}]*height:\s*var\(--app-vh,\s*100dvh\);'):
+        if not re.search(sel, src):
+            fail('index.html missing var(--app-vh, 100dvh) height sync on full-height container: ' + sel)
+            return
+    if 'guardIosSubmitTap' not in src or 'data-ios-submit' not in src:
+        fail('index.html missing guardIosSubmitTap or data-ios-submit')
+        return
+    for action in ('saveCurrentTask()', 'savePlanModal()', 'saveEditedTask()', 'saveCustomDua()', 'saveKhatmahPlan()', 'confirmDeleteAccount()'):
+        if not re.search(r'<button\b[^>]*\bdata-ios-submit\b[^>]*onclick="' + re.escape(action) + r'"', src):
+            fail(f'primary submit button for {action} missing data-ios-submit attribute')
+            return
+    if 'id="signout-offline-confirm"' not in src or 'function cancelOfflineSignOut(' not in src:
+        fail('index.html missing inline #signout-offline-confirm confirmation UI or cancelOfflineSignOut()')
+        return
+
+    cap_start = src.find('// ===== PLATFORM CAPABILITY LAYER =====')
+    cap_end = src.find('function toggleVoiceInput(')
+    guard_start = src.find('function guardIosSubmitTap(')
+    guard_end = src.find("document.addEventListener('pointerdown', guardIosSubmitTap")
+    if min(cap_start, cap_end, guard_start, guard_end) < 0:
+        fail('could not extract platform capability or guardIosSubmitTap blocks from index.html')
+        return
+
+    body = r"""
+const assert = require('assert');
+function setNav(nav) {
+  Object.defineProperty(global, 'navigator', {
+    value: nav,
+    configurable: true,
+    writable: true
+  });
+}
+const els = {
+  'mic-btn': { style: { display: '' }, classList: { toggle() {} } },
+  'mic-icon': { className: '' },
+  'task-input': { value: '' }
+};
+global.document = {
+  activeElement: null,
+  getElementById: id => els[id] || null
+};
+global.window = {
+  SpeechRecognition: undefined,
+  webkitSpeechRecognition: function FakeSR() {},
+  Capacitor: undefined
+};
+function autoResizeTextarea() {}
+function onTaskInputChanged() {}
+let currentLang = 'en';
+const i18n = { en: { voiceOffline: 'offline', voiceError: 'err' } };
+function showToast() {}
+function getSpeechLocale() { return 'en-US'; }
+""" + src[cap_start:cap_end] + "\n" + src[guard_start:guard_end] + r"""
+// 1. iPhone Web (Safari / Standalone PWA) -> false & hides #mic-btn
+setNav({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15', platform: 'iPhone', maxTouchPoints: 5, onLine: true });
+window.Capacitor = undefined;
+assert.strictEqual(isIosWebDevice(), true, 'iPhone UA must match isIosWebDevice');
+assert.strictEqual(supportsReliableWebVoice(), false, 'iPhone web must return false for supportsReliableWebVoice');
+els['mic-btn'].style.display = '';
+recognition = null;
+initVoiceInput();
+assert.strictEqual(els['mic-btn'].style.display, 'none', 'initVoiceInput must hide #mic-btn on iPhone web');
+assert.strictEqual(recognition, null, 'recognition must remain null on iPhone web');
+
+// 1b. iPadOS desktop-class UA (MacIntel + maxTouchPoints > 1) -> false
+setNav({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15', platform: 'MacIntel', maxTouchPoints: 5, onLine: true });
+assert.strictEqual(supportsReliableWebVoice(), false, 'iPadOS web must return false for supportsReliableWebVoice');
+
+// 2. Capacitor Native on iOS -> true
+setNav({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15', platform: 'iPhone', maxTouchPoints: 5, onLine: true });
+window.Capacitor = { isNativePlatform: () => true };
+assert.strictEqual(isCapacitorNative(), true, 'Capacitor native must be detected');
+assert.strictEqual(supportsReliableWebVoice(), true, 'Capacitor native iOS must return true for supportsReliableWebVoice');
+
+// 3. Android Chrome -> true + clean 0..results.length transcript assembly
+setNav({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/126.0.0.0 Mobile Safari/537.36', platform: 'Linux armv8l', maxTouchPoints: 5, onLine: true });
+window.Capacitor = undefined;
+assert.strictEqual(isIosWebDevice(), false, 'Android Chrome must not match isIosWebDevice');
+assert.strictEqual(supportsReliableWebVoice(), true, 'Android Chrome must return true for supportsReliableWebVoice');
+els['mic-btn'].style.display = '';
+initVoiceInput();
+assert(recognition && typeof recognition.onresult === 'function', 'Android Chrome must initialize SpeechRecognition');
+voiceBaseText = 'Read';
+recognition.onresult({
+  results: [
+    Object.assign([{ transcript: 'Surah' }], { isFinal: true }),
+    Object.assign([{ transcript: 'Al-Kahf' }], { isFinal: false })
+  ]
+});
+assert.strictEqual(els['task-input'].value, 'Read Surah Al-Kahf', 'onresult must build clean transcript across 0..results.length');
+
+// 4. guardIosSubmitTap delegated prevention
+let prevented = 0;
+document.activeElement = { tagName: 'TEXTAREA' };
+const fakeBtn = { disabled: false };
+guardIosSubmitTap({
+  target: { closest: sel => sel.includes('data-ios-submit') ? fakeBtn : null },
+  preventDefault() { prevented++; }
+});
+assert.strictEqual(prevented, 1, 'guardIosSubmitTap must preventDefault when TEXTAREA focused and enabled data-ios-submit tapped');
+fakeBtn.disabled = true;
+guardIosSubmitTap({
+  target: { closest: () => fakeBtn },
+  preventDefault() { prevented++; }
+});
+assert.strictEqual(prevented, 1, 'guardIosSubmitTap must ignore disabled submit buttons');
+
+console.log('IOS_PLATFORM_LAYER_OK');
+"""
+    run_node_snippet(
+        'abdo-ios-platform-test-',
+        body,
+        'IOS_PLATFORM_LAYER_OK',
+        'iOS platform layer: zero native dialogs, global 16px anti-zoom, delegated submit-tap guard & voice capability gating pass',
+        'iOS platform layer test failed'
+    )
+
+
 def main():
     check_php_backend()
     check_wellness_backend()
@@ -1387,6 +1517,7 @@ def main():
     check_offline_voice_sidebar_azan_push()
     check_nlp_direct_and_ios()
     check_composer_search_categories_subtasks()
+    check_ios_platform_layer()
     print('ABDO auth & sync tests')
     print('----------------------')
     for n in NOTE:
