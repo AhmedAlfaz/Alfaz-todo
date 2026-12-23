@@ -826,7 +826,7 @@
       </button>
 
       <p id="app-version" class="mt-auto pt-3 text-center text-[11px] text-gray-400 dark:text-gray-500 border-t border-gray-100 dark:border-gray-700/60 select-all">
-        <span data-i18n="appVersionLabel">App version</span>: <span id="app-version-num">v70</span>
+        <span data-i18n="appVersionLabel">App version</span>: <span id="app-version-num">v71</span>
       </p>
     </div>
 
@@ -2894,7 +2894,7 @@
   <script src="data/adhkar-catalog.js"></script>
   <script src="data/wellness-catalog.js"></script>
   <script>
-    const APP_VERSION = 'v70';
+    const APP_VERSION = 'v71';
     window.ABDO_APP_VERSION = APP_VERSION;
     // ===== MULTI-LANGUAGE FOUNDATION =====
     const SUPPORTED_LANGS = ['en', 'ar', 'ru'];
@@ -5090,7 +5090,7 @@
       const box = document.getElementById('backup-restore-confirm');
       if (box) box.classList.add('hidden');
       showToast(i18n[currentLang].restoreDone || '✅ Backup restored. Reloading…', 'success');
-      setTimeout(() => { window.location.href = window.location.pathname + '?v=70&t=' + Date.now(); }, 900);
+      setTimeout(() => { window.location.href = window.location.pathname + '?v=71&t=' + Date.now(); }, 900);
     }
     function importBackupFromFile(input) {
       const file = input && input.files && input.files[0];
@@ -6118,7 +6118,7 @@
     function checkForAppUpdate() {
       closeSidebarIfOpen();
       showToast(i18n[currentLang].checkingUpdateToast || '🔄 Checking for updates & reloading...', 'info');
-      const go = () => { window.location.replace(window.location.pathname + '?v=70&t=' + Date.now()); };
+      const go = () => { window.location.replace(window.location.pathname + '?v=71&t=' + Date.now()); };
       const wipe = (typeof caches !== 'undefined')
         ? caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k)))).catch(() => {})
         : Promise.resolve();
@@ -10246,11 +10246,12 @@
       }
       const idx = AZAN_BY_COUNTRY[cc];
       if (idx === undefined) return null;
+      const idxStr = String(idx);
       const sel = document.getElementById('azan-select');
-      if (sel) sel.value = String(idx);
+      if (sel) sel.value = idxStr;
       try {
-        localStorage.setItem('alfaz_azan_sound', String(idx));
-        localStorage.setItem('alfaz_azan_auto', String(idx));
+        if (saved !== idxStr) localStorage.setItem('alfaz_azan_sound', idxStr);
+        if (auto !== idxStr) localStorage.setItem('alfaz_azan_auto', idxStr);
       } catch (e) {}
       return idx;
     }
@@ -10385,10 +10386,18 @@
       const cc = COUNTRY_TZ[zone] || 'XX';
       const prev = getUserCountry();
       userCountryCache = cc;
-      try { localStorage.setItem('alfaz_country', cc); } catch (e) {}
+      try {
+        if (localStorage.getItem('alfaz_country') !== cc) {
+          localStorage.setItem('alfaz_country', cc);
+        }
+      } catch (e) {}
       if (getSecondaryCountry() === cc) {
         userSecondaryCountryCache = '';
-        try { localStorage.setItem('alfaz_country_secondary', ''); } catch (e) {}
+        try {
+          if (localStorage.getItem('alfaz_country_secondary') !== '') {
+            localStorage.setItem('alfaz_country_secondary', '');
+          }
+        } catch (e) {}
       }
       applyCountryDefaultAzan(cc);
       if (cc !== prev) {
@@ -16961,11 +16970,17 @@
     (function installSyncStorageHook() {
       try {
         const origSet = Storage.prototype.setItem;
+        const origGet = Storage.prototype.getItem;
         Storage.prototype.setItem = function(k, v) {
+          const isLocal = (this === window.localStorage);
+          let prevVal = null;
+          if (isLocal) {
+            try { prevVal = origGet.call(this, k); } catch (e) {}
+          }
           try {
             origSet.call(this, k, v);
           } catch (quotaErr) {
-            if (this === window.localStorage && !isCacheKey(k)) {
+            if (isLocal && !isCacheKey(k)) {
               try {
                 Object.keys(window.localStorage).forEach(ck => {
                   if (isCacheKey(ck) || ck.indexOf('alfaz_azan_20') === 0 || ck.indexOf('alfaz_plan_rem_') === 0) {
@@ -16978,11 +16993,13 @@
               throw quotaErr;
             }
           }
-          if (this !== window.localStorage || syncApplyingRemote) return;
+          if (!isLocal || syncApplyingRemote) return;
+          const newValStr = String(v);
+          if (prevVal !== null && prevVal === newValStr) return;
           if (SYNC_KV_KEYS.indexOf(k) > -1) {
             localMutationSeq++;
             try {
-              const meta = JSON.parse(origSet ? (localStorage.getItem(SYNC_KV_META_KEY) || '{}') : '{}') || {};
+              const meta = JSON.parse(origSet ? (origGet.call(window.localStorage, SYNC_KV_META_KEY) || '{}') : '{}') || {};
               meta[k] = Date.now();
               origSet.call(window.localStorage, SYNC_KV_META_KEY, JSON.stringify(meta));
               origSet.call(window.localStorage, 'alfaz_sync_pending', '1');
@@ -17112,6 +17129,7 @@
 
     async function syncCloudNow(manualToast) {
       if (!authToken || syncInFlight) return;
+      if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
       if (!navigator.onLine) {
         syncStatusState = 'offline';
         updateAuthUiState();
@@ -17191,6 +17209,8 @@
           localStorage.setItem(WELLNESS_FOODS_KEY, JSON.stringify(customFoods));
           lastWellnessStorageSig = computeWellnessStorageSig();
 
+          const prevPrayerCity = localStorage.getItem(PRAYER_CITY_KEY) || '';
+          let remotePrayerCityChanged = false;
           const rKv = resp.kv || {};
           Object.keys(rKv).forEach(k => {
             if (SYNC_KV_KEYS.indexOf(k) === -1) return;
@@ -17198,6 +17218,9 @@
             if (!entry || typeof entry.v !== 'string') return;
             const localMs = kvMeta[k] || 0;
             if ((entry.updated_ms || 0) >= localMs) {
+              if (k === PRAYER_CITY_KEY && entry.v !== prevPrayerCity) {
+                remotePrayerCityChanged = true;
+              }
               localStorage.setItem(k, entry.v);
               kvMeta[k] = entry.updated_ms || resp.server_ms;
             }
@@ -17219,11 +17242,12 @@
             localStorage.setItem(DATA_OWNER_KEY, authUser.uid);
             window.currentUser = { id: authUser.uid, email: authUser.email, name: authUser.name, tier: authUser.tier };
           }
+
+          refreshUiAfterRemoteSync({ prayerCityChanged: remotePrayerCityChanged });
         } finally {
           syncApplyingRemote = false;
         }
 
-        refreshUiAfterRemoteSync();
         syncStatusState = 'synced';
         updateAuthUiState();
         if (manualToast) showToast(i18n[currentLang].syncedBadge, 'success');
@@ -17258,7 +17282,7 @@
       return Array.from(map.values());
     }
 
-    function refreshUiAfterRemoteSync() {
+    function refreshUiAfterRemoteSync(syncDelta) {
       try {
         const savedLang = localStorage.getItem('alfatore_lang');
         if (savedLang && savedLang !== currentLang && SUPPORTED_LANGS.indexOf(savedLang) > -1) {
@@ -17279,7 +17303,7 @@
           updatePlannerSubtitle();
           if (typeof syncPlannerCountrySelectors === 'function') syncPlannerCountrySelectors();
           if (typeof syncPrayerCityPickerUi === 'function') syncPrayerCityPickerUi();
-          if (typeof initGeolocation === 'function') initGeolocation();
+          if (syncDelta && syncDelta.prayerCityChanged && typeof initGeolocation === 'function') initGeolocation();
         } catch (e) {}
         updateBookmarkBar();
         renderActiveSmartList();

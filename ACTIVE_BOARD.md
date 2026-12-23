@@ -3,7 +3,7 @@
 > **Session Startup Rule (Mandatory):** Read `ACTIVE_BOARD.md` FIRST on every new session or after compaction, alongside `SKILL.md` & `AGENTS.md`. Keep this file **≤ 40 lines**. Update status immediately after every completed step.
 
 ## Release Target
-- **Current Build:** `v70` (QA-Verified & Ready for GitHub Sync → Antigravity Cleanup & PHP 8.3 Deploy to `abdoapp.com`)
+- **Current Build:** `v71` (Hotfix: eliminated `v70` cloud sync infinite loop + operating docs audit — Ready for Force-Push Sync → Antigravity Cleanup to `abdoapp.com`)
 - **Non-Negotiable Rules:** Pure Arabic chat with Ahmed (English ONLY for Antigravity handoff prompt) | Short focused replies | Never touch `2/index2.html` | `EN = AR = RU` parity | RTL logical CSS + `dark:` variants | Zero `window.alert/confirm/prompt` | 5-Point Data Lifecycle | **Ship → Stabilize → Test & Review → Collect Feedback → Iterate** | **Never treat legacy UI/code as sacred**.
 
 ## Pre-v70 Approved Steps
@@ -23,3 +23,4 @@
 ## Recently Completed & Locked (Do Not Regress)
 - `[DONE]` Day/Night Father-Tribute Logos (`abdo-icon-day-192.png` / `abdo-icon-night-192.png`) + Sadaqah Jariyah modal (`#sadaqah-modal`).
 - `[DONE]` Sports & Nutrition Forensic Fix: moved `bootApp()` trigger to bottom of `<script>`, switched `/data/*` to Network-First in `sw.js`, fixed Victory Modal i18n keys & live language re-renders, added regression guard in `tools/test_auth_sync.py`.
+- `[DONE]` `v70` Operating Docs Audit: synced `SKILL.md` (Section 6 lessons + `11.8` Force-Push reconnect + `11.10` `v70` product standards) and modernized `AGENTS.md` (full architecture, legacy-audit balance, mobile-first rules, Force-Push GitHub reconnect).

@@ -2612,6 +2612,86 @@ cacheReady.then(() => {
     )
 
 
+def check_sync_loop_prevention():
+    with open(HTML, encoding='utf-8') as f:
+        src = f.read()
+
+    # 1. Static guard: refreshUiAfterRemoteSync must NOT unconditionally call initGeolocation()
+    ref_start = src.find('function refreshUiAfterRemoteSync(')
+    ref_end = src.find('function initCloudAuthAndSync(', ref_start)
+    if ref_start < 0 or ref_end < 0:
+        fail('could not locate refreshUiAfterRemoteSync() in index.html')
+        return
+    ref_block = src[ref_start:ref_end]
+    if 'syncDelta && syncDelta.prayerCityChanged' not in ref_block:
+        fail('refreshUiAfterRemoteSync must gate initGeolocation() behind syncDelta.prayerCityChanged to prevent infinite sync loops')
+        return
+
+    # 2. Static guard: refreshUiAfterRemoteSync must run inside syncApplyingRemote = true
+    sync_start = src.find('async function syncCloudNow(')
+    sync_end = src.find('function mergeSyncedArray(', sync_start)
+    sync_block = src[sync_start:sync_end]
+    ref_call_pos = sync_block.find('refreshUiAfterRemoteSync(')
+    finally_pos = sync_block.find('syncApplyingRemote = false;')
+    if ref_call_pos < 0 or finally_pos < 0 or ref_call_pos > finally_pos:
+        fail('syncCloudNow must invoke refreshUiAfterRemoteSync() while syncApplyingRemote is still true')
+        return
+
+    # 3. Behavioral Node test: installSyncStorageHook must ignore identical no-op writes
+    hook_start = src.find('(function installSyncStorageHook()')
+    hook_end = src.find('function resolveApiEndpoint()', hook_start)
+    if hook_start < 0 or hook_end < 0:
+        fail('could not extract installSyncStorageHook() from index.html')
+        return
+
+    test_js = r"""
+const assert = (c, m) => { if (!c) throw new Error(m); };
+function FakeStorage() { this._m = {}; }
+FakeStorage.prototype.getItem = function(k) { return Object.prototype.hasOwnProperty.call(this._m, k) ? this._m[k] : null; };
+FakeStorage.prototype.setItem = function(k, v) { this._m[k] = String(v); };
+FakeStorage.prototype.removeItem = function(k) { delete this._m[k]; };
+global.Storage = FakeStorage;
+const ls = new FakeStorage();
+global.window = { localStorage: ls };
+global.localStorage = ls;
+const SYNC_KV_KEYS = ['alfaz_country', 'alfaz_azan_sound', 'alfaz_prayer_city', 'alfatore_theme'];
+const WELLNESS_COLLECTION_KEYS = ['alfaz_workout_routines'];
+const SYNC_KV_META_KEY = 'alfaz_sync_kv_meta';
+let syncApplyingRemote = false;
+let localMutationSeq = 0;
+let scheduleCount = 0;
+function isCacheKey() { return false; }
+function scheduleCloudSync() { scheduleCount++; }
+""" + src[hook_start:hook_end] + r"""
+// First write (key didn't exist) -> MUST schedule sync
+ls.setItem('alfaz_country', 'RU');
+assert(localMutationSeq === 1 && scheduleCount === 1, 'First write should schedule sync once');
+
+// Identical no-op write -> MUST NOT increment localMutationSeq or trigger scheduleCloudSync
+ls.setItem('alfaz_country', 'RU');
+ls.setItem('alfaz_country', 'RU');
+assert(localMutationSeq === 1 && scheduleCount === 1, 'Identical no-op write must NOT re-trigger cloud sync');
+
+// Actual change -> MUST schedule sync
+ls.setItem('alfaz_country', 'EG');
+assert(localMutationSeq === 2 && scheduleCount === 2, 'Changed value should schedule sync');
+
+// Remote sync write -> MUST NOT schedule sync
+syncApplyingRemote = true;
+ls.setItem('alfaz_country', 'BY');
+syncApplyingRemote = false;
+assert(localMutationSeq === 2 && scheduleCount === 2, 'Write during syncApplyingRemote must NOT trigger sync');
+console.log('SYNC_LOOP_GUARD_OK');
+"""
+    run_node_snippet(
+        'abdo-sync-loop-guard-',
+        test_js,
+        'SYNC_LOOP_GUARD_OK',
+        'v71 cloud sync loop prevention (no-op Storage.setItem guard, conditional initGeolocation & syncApplyingRemote UI refresh) pass',
+        'v71 cloud sync loop prevention verification failed'
+    )
+
+
 def main():
     check_php_backend()
     check_wellness_backend()
@@ -2632,6 +2712,7 @@ def main():
     check_dual_country_planner_and_makkah_guard()
     check_unified_theme_system()
     check_mobile_ux_icons_and_prayer_city()
+    check_sync_loop_prevention()
     check_js_sync_engine()
     check_qibla_math()
     check_country_azan_holidays()

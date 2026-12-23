@@ -2,22 +2,27 @@
 
 ## Project
 
-Static single-page PWA: **ABDO** — Islamic tasks, prayer reminders, and Qibla compass. No build system, no bundler, no package manager. Plain HTML/CSS/JS served directly.
+Static single-page trilingual (`EN / AR / RU`) offline-first PWA: **ABDO** (`www.abdoapp.com`) — daily tasks, dual-country Hijri & Gregorian planner, prayer reminders with 39-city manual picker & 13 local Azans, 3D Qibla compass, Holy Quran Khatmah reader, 112-item verified Adhkar/Duas encyclopedia + Free Tasbih, and Health/Workouts/Nutrition hub with 4 curated Light+Dark themes. No build system, no bundler, no package manager. Plain HTML/CSS/JS served directly.
 
 ## Structure
 
-- `index.html` — main app (all HTML, CSS, JS in one file)
-- `manifest.json` — PWA manifest (app name, icons, theme)
-- `sw.js` — service worker (caching, offline, notifications)
-- `brand/` — ABDO app icons: `abdo-icon-192-wb.png`, `abdo-icon-512-wb.png`, `abdo-icon-512-maskable-wb.png` (favicon, PWA manifest, notifications)
+- `index.html` — main app (HTML, CSS design tokens, bespoke duotone SVG nav icons, inline JS)
+- `manifest.json` — PWA manifest (app name, icons, display mode)
+- `sw.js` — atomic service worker (versioned caching, Network-First `data/*.js`, offline, notifications)
+- `data/` — proprietary trilingual catalogs: `adhkar-catalog.js` (112 verified Adhkar/Duas) & `wellness-catalog.js` (12 workout programs, 16 anatomy regions, 48 exercises, 64 WHO-referenced foods, 10 badges)
+- `brand/` — ABDO father-tribute icons (`abdo-icon-192-wb.png`, `abdo-icon-512-wb.png`, `abdo-icon-512-maskable-wb.png`, `abdo-icon-day-192.png`, `abdo-icon-night-192.png`, `abdo-father-memorial.jpg`)
+- `audio/` — 13 bundled local MP3 Azan recordings (works 100% offline)
+- `push/` — OneSignal web push & non-canonical origin client (`push/client.js`, `site-config.json`)
 - `abdo-api.php` & `api/` — Hostinger PHP 8.3 + MySQL auth, SMTP email verification, OAuth (Google/Apple), and delta cloud sync (no Supabase)
-- `2/index2.html` — alternate/backup version of the same app
+- `tools/` — automated QA gates (`gates.py`, `test_planner_time.py`, `test_auth_sync.py`)
+- `ACTIVE_BOARD.md`, `SKILL.md`, `project-draft.md`, `UX_USER_JOURNEY.md` — living operational & product docs (read at session start)
+- `2/index2.html` — alternate/backup version (**NEVER touch**)
 
 ## Tech Stack
 
-- **Tailwind CSS** via CDN (`cdn.tailwindcss.com`) with inline config — no local Tailwind install
-- **Font Awesome 6.4** via CDN for icons
-- **Aladhan API** (`api.aladhan.com`) for prayer times — requires internet
+- **Tailwind CSS** via CDN (`cdn.tailwindcss.com`) + centralized Layer 5 semantic CSS variables (`--abdo-*`) for 4 curated Light+Dark themes (`data-theme`: `default`, `emerald`, `sand`, `sky`)
+- **Bespoke inline duotone SVGs** for primary navigation & anatomical muscle maps + **Font Awesome 6.4** via CDN for utility icons
+- **Aladhan API** (`api.aladhan.com`) for prayer times (cached with source timezone + 39-city manual picker `alfaz_prayer_city`)
 - **localStorage + Hostinger MySQL Cloud Sync (since v55):** Instant offline-first Guest Mode (`localStorage` + IndexedDB `abdo-cache`) with optional real-email / Google / Apple account sign-in and delta sync via `abdo-api.php` on `abdoapp.com` (never use Supabase)
 - No framework, no npm, no build step
 
@@ -25,37 +30,38 @@ Static single-page PWA: **ABDO** — Islamic tasks, prayer reminders, and Qibla 
 
 - i18n keys use `data-i18n`, `data-i18n-placeholder`, and `data-i18n-aria-label` attributes; translations are in the `i18n` JS object (`en` / `ar` / `ru` with automated `EN = AR = RU` key & placeholder parity in `tools/gates.py`)
 - RTL support: `dir` attribute toggled on `<html>` based on language
-- Dark mode: Tailwind `darkMode: 'class'`, toggled via `document.documentElement.classList`
-- All JS is inline in a `<script>` tag at the bottom of the HTML file
-- CSS is inline in a `<style>` tag in `<head>`
+- Dark mode & Themes: Tailwind `darkMode: 'class'` + `html[data-theme="default|emerald|sand|sky"]` synced via `alfatore_darkmode` & `alfatore_theme`
+- All JS is inline in `<script>` tags (with `bootApp()` triggered at the bottom to prevent TDZ errors); verify exact declared identifiers before writing any inline `onclick`/`onchange` handler
+- CSS is inline in `<style>` in `<head>`
 
 ## Editing
 
 - Open `index.html` directly in a browser to preview — no dev server needed
-- CDN dependencies mean changes require internet to render correctly
+- CDN dependencies mean changes require internet to render Tailwind/FontAwesome correctly
 - Prayer times use calculation method 5 (Umm al-Qura) — don't change without reason
-- Azan audio files are local MP3s in `audio/` folder (makkah, madinah, alaqsa, egypt, turkey)
+- Azan audio files are 13 local MP3s in `audio/` folder
 
 ## Agent Rules
 
-- **One file at a time.** Never touch `2/index2.html` unless the user explicitly asks.
-- **Never make unrequested changes.** Fix strictly what the user reported or requested. Never remove, hide, relocate, or redesign existing UI elements (such as the footer, sidebar, or buttons) or add extra features on your own initiative. If multiple UX approaches exist, ask the user before proposing or changing layout behavior.
-- **Plan and confirm first.** Present your proposed change and wait for explicit approval ("Ready to proceed?") before editing files.
-- **Verify after every edit.** Open the browser and visually confirm the change before marking it done. Look for broken layout, JS errors in console, missing translations.
-- **RTL-aware.** When editing markup, check that your changes work with `dir="rtl"` (Arabic). Use logical CSS properties (`ms-`, `me-`, `ps-`, `pe-`, `start`, `end`) not physical left/right where possible.
-- **Dark mode.** Always add `dark:` variants alongside light-mode Tailwind classes. Missing dark variants are a common visual bug.
-- **i18n completeness.** If you add a user-visible string, add `en`, `ar`, and `ru` entries in the `i18n` object (keeping `{placeholders}` identical across all 3 languages) and set the correct `data-i18n` / `data-i18n-placeholder` / `data-i18n-aria-label` attribute.
-- **No external dependencies.** Don't add npm packages, build tools, or server-side code. Everything must work as plain HTML served from a file or static host.
+- **Start every session** by reading `ACTIVE_BOARD.md`, `SKILL.md`, `AGENTS.md`, and `project-draft.md`.
+- **One file/layer at a time.** Never touch `2/index2.html` unless the user explicitly asks.
+- **No silent unrequested edits — BUT proactively audit legacy UI.** Never silently remove, hide, or redesign UI without approval; however, NEVER treat legacy/pre-existing code or UI as sacred — actively surface redundancies, mobile clutter, or outdated patterns and propose cleaner modern solutions for CEO approval first.
+- **Plan and confirm first.** Present your proposed change and wait for explicit approval before editing files.
+- **Verify after every edit (mobile-first `360px–430px` + desktop).** Run `tools/gates.py`, `tools/test_planner_time.py`, `tools/test_auth_sync.py`, and `node --check`; verify zero console errors, zero inline-handler ReferenceErrors, and clean EN/AR/RU + RTL + Dark/Light rendering.
+- **RTL-aware.** Use logical CSS properties (`ms-`, `me-`, `ps-`, `pe-`, `start`, `end`, `text-start`, `border-e`) rather than physical left/right.
+- **Dark mode & Themes.** Always add `dark:` variants alongside light-mode Tailwind classes and test across all 4 themes.
+- **i18n completeness.** Every user-visible string (including dynamic JS strings in `push/client.js`) must have `en`, `ar`, and `ru` entries with identical `{placeholders}` and `data-i18n*` attributes so language switching is instant with zero reload.
+- **No external dependencies.** Don't add npm packages, build tools, or server-side Node code to production files. Everything must work as plain HTML/JS/PHP on Hostinger.
 
 ## GitHub & Dual-Agent Release Workflow
 
 - **Canonical Repository & Live Host:** `ahmedalfaz/Alfaz-todo` (`main`) auto-deploys directly to Hostinger (`https://www.abdoapp.com`) within ~30 seconds.
 - **Active Build (AI Studio Build):** Keep GitHub Sync **disconnected** while developing and testing layers in preview.
 - **Release Sync + Antigravity Cleanup Gate:**
-  1. CEO approves release and temporarily syncs AI Studio Build → GitHub `main`, then **disconnects GitHub Sync immediately** before handing off to Antigravity.
+  1. CEO approves release, temporarily connects GitHub Sync in AI Studio Build and selects **Force push to `AhmedAlfaz/Alfaz-todo`** (normal expected prompt upon reconnecting; safe because of the Zero-Drift Mirror Rule — never create throwaway staging repos), then **disconnects GitHub Sync immediately** before handing off to Antigravity.
   2. AI Studio Build provides a precise **English handoff prompt** for **Antigravity** (which holds direct GitHub + PHP 8.3 CLI access) to: remove temporary AI Studio preview files (`server.js`, `package.json`, `bun.lock`, `package-lock.json`) from `main`, run `php -l` on all modified `api/*.php` files, run all verification suites (`tools/gates.py`, `tools/test_planner_time.py`, `tools/test_auth_sync.py`), and push cleanly after CEO approval.
   3. Any live hotfix applied by Antigravity on `main` MUST be mirrored back into AI Studio Build before the next sync to prevent drift.
-- **Pre-Sync Customer-Trust Gate (`v67 → v68` Lesson):** Never declare a milestone ready to sync until: (a) all automated gates & tests pass (`tools/gates.py`, `tools/test_planner_time.py`, `tools/test_auth_sync.py`, `node --check push/client.js`, `node --check sw.js`) with matched version numbers across `sw.js`, `index.html`, and `push/client.js`; (b) every new interactive UI has been audited for **iOS Standalone PWA** (first-tap Save/Add protection against keyboard blur, `closeSidebarIfOpen()` / `ensureMobileMenuBtnVisible()`, no duplicate click handlers, `--app-vh` viewport stability), **instant EN/AR/RU language switching** (preserving `data-i18n` in every dynamic state), **RTL**, **Dark Mode**, and **in-flight sync safety**; and (c) the English Antigravity cleanup + PHP 8.3 lint handoff prompt is prepared immediately alongside the sync.
+- **Pre-Sync Customer-Trust Gate (`v67 → v68` Lesson):** Never declare a milestone ready to sync until: (a) all automated gates & tests pass (`tools/gates.py`, `tools/test_planner_time.py`, `tools/test_auth_sync.py`, `node --check push/client.js`, `node --check sw.js`) with matched version numbers across `sw.js`, `index.html`, and `push/client.js`; (b) every new interactive UI has been audited for **iOS Standalone PWA** (first-tap Save/Add protection against keyboard blur, `closeSidebarIfOpen()` / `ensureMobileMenuBtnVisible()`, no duplicate click handlers, `--app-vh` viewport stability), **instant EN/AR/RU language switching** (preserving `data-i18n` in every dynamic state), **RTL**, **Dark Mode & 4 Themes**, and **in-flight sync safety**; and (c) the English Antigravity cleanup + PHP 8.3 lint handoff prompt is prepared immediately alongside the sync.
 - **CEO approves** before each production push — never push without reviewing diffs and test results first.
 - After pushing, verify the live site (`https://www.abdoapp.com`) across Android & iOS (both Safari and installed Home Screen PWA).
 
@@ -66,9 +72,12 @@ Static single-page PWA: **ABDO** — Islamic tasks, prayer reminders, and Qibla 
 | `index.html` | Edit with task scope | Major structural changes | Rewrite entire file |
 | `sw.js` | Edit with task scope | Change caching strategy | Remove offline support |
 | `manifest.json` | Edit with task scope | Change display mode | Remove icons |
-| `SKILL.md` | Append lessons | Change core rules | Delete sections 1-5 |
+| `data/*.js` | Edit/expand trilingual catalogs | Schema breaking changes | Remove legacy item IDs |
+| `ACTIVE_BOARD.md` | Update step status (≤ 40 lines) | — | Delete active roadmap |
+| `SKILL.md` | Append lessons & standards | Change core rules | Delete sections 1-5 |
 | `AGENTS.md` | Update with project changes | Major rewrites | — |
 | `project-draft.md` | Add ideas, update status | — | — |
+| `UX_USER_JOURNEY.md` | Sync with shipped UX | — | — |
 | `2/index2.html` | **NEVER** touch | — | Unless explicitly asked |
 
 ## Data Constraints (offline-first + Hostinger MySQL sync, since v55)

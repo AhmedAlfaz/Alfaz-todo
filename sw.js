@@ -6,8 +6,8 @@
 // screen offline. So: required files use addAll (all-or-nothing, install fails -> the old worker
 // keeps serving and we fix the deploy), optional files are best-effort.
 
-// v70 release: Health & Wellness Hub (12 programs, anatomical muscle map, 48-exercise explorer, nutrition/fasting), Dual-Country Planner, Layer 5 4-Theme Design System, Bespoke Modern Duotone SVG Icons, Mobile UX Polish & 39-City Prayer Picker
-const VERSION = 'v70';
+// v71 hotfix: Eliminate cloud sync infinite loop (no-op Storage.setItem guard, conditional initGeolocation on remote prayer city change, idempotent country/azan setters)
+const VERSION = 'v71';
 const CACHE_NAME = 'alfaz-todo-' + VERSION;
 const UI_CDN_ORIGINS = ['https://cdn.tailwindcss.com', 'https://cdnjs.cloudflare.com'];
 
