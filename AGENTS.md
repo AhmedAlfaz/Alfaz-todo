@@ -47,13 +47,17 @@ Static single-page PWA: **ABDO** — Islamic tasks, prayer reminders, and Qibla 
 - **i18n completeness.** If you add a user-visible string, add `en`, `ar`, and `ru` entries in the `i18n` object (keeping `{placeholders}` identical across all 3 languages) and set the correct `data-i18n` / `data-i18n-placeholder` / `data-i18n-aria-label` attribute.
 - **No external dependencies.** Don't add npm packages, build tools, or server-side code. Everything must work as plain HTML served from a file or static host.
 
-## GitHub Workflow
+## GitHub & Dual-Agent Release Workflow
 
-- **OpenCode pushes code** to GitHub after each completed task or phase
-- **CEO approves** before each push — never push without reviewing changes first
-- Commit messages describe what changed and why
-- Keep GitHub in sync with local at all times — avoid drift between local and remote
-- After pushing, verify the live site still works: `https://ahmedalfaz.github.io/Alfaz-todo/`
+- **Canonical Repository & Live Host:** `ahmedalfaz/Alfaz-todo` (`main`) auto-deploys directly to Hostinger (`https://www.abdoapp.com`) within ~30 seconds.
+- **Active Build (AI Studio Build):** Keep GitHub Sync **disconnected** while developing and testing layers in preview.
+- **Release Sync + Antigravity Cleanup Gate:**
+  1. CEO approves release and temporarily syncs AI Studio Build → GitHub `main`, then **disconnects GitHub Sync immediately** before handing off to Antigravity.
+  2. AI Studio Build provides a precise **English handoff prompt** for **Antigravity** (which holds direct GitHub + PHP 8.3 CLI access) to: remove temporary AI Studio preview files (`server.js`, `package.json`, `bun.lock`, `package-lock.json`) from `main`, run `php -l` on all modified `api/*.php` files, run all verification suites (`tools/gates.py`, `tools/test_planner_time.py`, `tools/test_auth_sync.py`), and push cleanly after CEO approval.
+  3. Any live hotfix applied by Antigravity on `main` MUST be mirrored back into AI Studio Build before the next sync to prevent drift.
+- **Pre-Sync Customer-Trust Gate (`v67 → v68` Lesson):** Never declare a milestone ready to sync until: (a) all automated gates & tests pass (`tools/gates.py`, `tools/test_planner_time.py`, `tools/test_auth_sync.py`, `node --check push/client.js`, `node --check sw.js`) with matched version numbers across `sw.js`, `index.html`, and `push/client.js`; (b) every new interactive UI has been audited for **iOS Standalone PWA** (first-tap Save/Add protection against keyboard blur, `closeSidebarIfOpen()` / `ensureMobileMenuBtnVisible()`, no duplicate click handlers, `--app-vh` viewport stability), **instant EN/AR/RU language switching** (preserving `data-i18n` in every dynamic state), **RTL**, **Dark Mode**, and **in-flight sync safety**; and (c) the English Antigravity cleanup + PHP 8.3 lint handoff prompt is prepared immediately alongside the sync.
+- **CEO approves** before each production push — never push without reviewing diffs and test results first.
+- After pushing, verify the live site (`https://www.abdoapp.com`) across Android & iOS (both Safari and installed Home Screen PWA).
 
 ## File Boundaries
 

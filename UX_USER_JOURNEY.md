@@ -1,12 +1,12 @@
 # ABDO (`www.abdoapp.com`) — Complete A-to-Z UX/UI User Journey & Content Playbook
 > **Living Product, UX/UI & Marketing Reference**  
 > **Purpose:** Document the complete end-to-end user experience of **ABDO** from the very first tap on `www.abdoapp.com` through every daily workflow, hidden superpower, and device-transfer scenario — designed specifically to power **onboarding walkthroughs, TikTok/Reels/YouTube explainer videos, store listings, and user education**.  
-> **Last Synced With:** `v67` (Full Trilingual `EN / AR / RU` Release: Complete Russian UI, NLP Date Parsing, Emails & Push Notifications + Smart Cross-Platform Install UX + Branded `.abdo` Backup/New-Phone Migration Flow).
+> **Last Synced With:** **`v70` Release** — Full Trilingual `EN / AR / RU` Health & Wellness Hub (12 WHO/ACSM/NHS Programs, Front+Back Anatomical Muscle Map SVG, 48-Exercise Muscle Explorer, Live Workout Session, Nutrition/Hydration/Fasting Companion), Dual-Country Official Holidays Planner, Layer 5 Unified Visual Design System & 4 Curated Light+Dark Themes, Bespoke Modern Duotone SVG Icon Suite (with Vital Heart + Green Leaf Health icon), Unified Mobile UX (Dual Gregorian+Hijri Date, 1-Row Task Filter Bar, 1-Row Sidebar Appearance Bar), and 39-City Prayer Location Picker.
 
 ---
 
 ## 0. Core Product Promise (The One-Sentence Story)
-**ABDO** is an **offline-first, multilingual daily companion** that unifies **smart task management, Hijri & Gregorian life planning, accurate Prayer & Azan reminders, 3D Qibla compass, Holy Quran Khatmah reading, a 112-item verified Adhkar & Duas encyclopedia, and an interactive Tasbih counter** — working instantly with zero forced sign-up, zero clutter, and optional cloud sync across all devices.
+**ABDO** is an **offline-first, multilingual daily companion** that unifies **smart task management, dual-country Hijri & Gregorian life planning, accurate Prayer & Azan reminders with manual city selection, 3D Qibla compass, Holy Quran Khatmah reading, a 112-item verified Adhkar & Duas encyclopedia, an interactive Tasbih counter, and Prayer- & Fasting-Aware Health, Fitness & Nutrition tracking** — working instantly with zero forced sign-up, zero clutter, 4 curated Light+Dark themes, and optional cloud sync across all devices.
 
 ---
 
@@ -41,36 +41,34 @@
 
 ### 2.1 Viewport-Smart Zero-Duplication Navigation
 - **On Smartphones (`< 768px`) — Built for One-Handed Thumb Reach (ABDO 4-Tab Spacious Standard):**
-  - **Fixed Bottom Navigation Bar (`#bottom-nav`):** Keeps **4 spacious, uncrowded thumb tabs** at all times:
-    1. **My Day (يومي)** — Daily tasks & focus
-    2. **Planner (المخطط)** — Hijri/Gregorian calendar, plans & occasions *(Note: In Phase 4 when Sports/Wellness launches, My Day & Planner unify cleanly under Tab 1 via a top segmented switcher `My Day | Planner` so the mobile bar preserves 4 roomy tabs: `My Day · Prayers · Library · Sports` without 5-tab crowding or losing instant Home access on iOS/Android!)*
-    3. **Prayer Reminders (الصلاة)** — Live prayer countdown, Azan & 3D Qibla
-    4. **Library (المكتبة)** — Quran Khatmah, 112 Adhkar/Duas & Free Tasbih
+  - **Fixed Bottom Navigation Bar (`#bottom-nav`):** Keeps **4 spacious, uncrowded thumb tabs** with a cohesive **custom duotone SVG icon suite** at all times:
+    1. **My Day (يومي)** — Radiant Horizon Sun icon; unified home hub with a crisp top segmented switcher (`My Day | Planner`) for daily tasks, dual-country Hijri/Gregorian calendar, plans & occasions in 1 thumb tap
+    2. **Prayer Reminders (مواقيت الصلاة)** — Architectural Mosque Dome & Crescent icon; live prayer countdown, 39-city manual picker + GPS control, 13 local Azans & 3D Qibla
+    3. **Library (المكتبة)** — Open Quran on Rehal icon; Quran Khatmah, 112 Adhkar/Duas & Free Tasbih
+    4. **Health (الصحة)** — Bespoke **Vital Heart + Sprouting Green Leaf** icon; 12 structured workout programs, interactive Front+Back Anatomical Muscle Map & 48-Exercise Explorer, Live Workout Session, Fasting-Aware Nutrition & Hydration, Discipline Ranks & Badges
   - **Slide-Out Drawer (`#sidebar` via Floating Menu Button):** Contains **zero duplicate navigation links** on mobile. Opens directly into a clean **Account, Appearance, Settings & Tools** hub:
-    - Live digital clock + ABDO brand mark
+    - Live digital clock + Dynamic Day/Night Father-Tribute Brand Mark (switches automatically between sky-blue daytime and warm golden nighttime)
     - Account & Cloud Sync status card (Guest Mode CTA or Signed-In Profile + Sync status)
-    - Language selector & 1-tap Light / Dark Mode toggle
-    - Calm, icon-organized **Settings & Tools** list: Audio Tones Studio, Notifications, Backup & Restore, Share ABDO, Refresh / Update App, and App Version.
+    - Clean language selector (`🌐 English`, `🌐 العربية`, `🌐 Русский`) + **Compact 1-Row Appearance Bar** (Light/Dark toggle + 4 dual-tone theme circles: *Calm, Emerald, Warm Sand, Clear Sky* synced via `alfatore_theme`)
+    - Calm, icon-organized **Settings & Tools** list: Audio Tones Studio, Notifications, Backup & Restore, Share ABDO, Refresh / Update App, Sadaqah Jariyah Memorial card, and App Version (`v70`).
   - **Native Android Back Button Support (`popstate`):** Pressing Back smoothly unwinds open drawers → open modals → previous screens instead of abruptly exiting the app.
 - **On Desktop / Tablets (`>= 768px`):**
-  - Persistent side navigation rail combines Brand, Account, Language/Theme, the 4 Primary Views, and Settings & Tools cleanly on one side, while the mobile bottom bar stays hidden.
+  - Persistent side navigation rail combines Brand, Account, Language/1-Row Appearance, the 4 Primary Views, and Settings & Tools cleanly on one side, while the mobile bottom bar stays hidden.
 
-### 2.2 Tri-Lingual RTL/LTR & Dual Theme Polish
+### 2.2 Tri-Lingual RTL/LTR & Layer 5 Unified 4-Theme Design System
 - Switching between **Arabic (RTL)**, **English (LTR)**, and **Russian (LTR)** flips the entire layout direction, logical spacing, icons, calendar formatting, Hijri/prayer names, and speech engines instantaneously.
-- **Dark Mode** applies balanced contrast across every view, modal, card, and input for comfortable night reading (especially Fajr, Maghrib, and bedtime Adhkar).
+- **4 Curated Light + Dark Themes (`default` Calm, `emerald` Islamic Emerald, `sand` Warm Sand, `sky` Clear Sky)** powered by centralized semantic CSS tokens adapt surfaces, borders, buttons, focus rings, and PWA status bar `theme-color` seamlessly across Light & Dark modes.
 
 ---
 
 ## Stage 3 — Screen 1: My Day — Smart Task & Habit Engine (`#tasks-view`)
 
-### 3.1 Smart Lists & Instant Focus
-- **Top Bar:** Dynamic view title + emoji, Search toggle (`#task-search-btn`), quick Account/Sync status pill (`#top-auth-pill`), and live Gregorian/Hijri date.
-- **Smart Filter Tabs:**
-  - **My Day (يومي):** Today's focus list
-  - **Upcoming (القادمة):** Future scheduled tasks
-  - **Overdue (المتأخرة):** Missed tasks needing attention
-  - **High Priority (أولوية عالية):** Urgent items
-  - **All Tasks (الكل):** Full workspace view
+### 3.1 Clean Mobile Header, Dual Hijri Date & Unified 1-Row Filter Bar
+- **Top Bar:** Uncluttered view title (zero clipping in Russian/Arabic/English on 360px phones), Search toggle (`#task-search-btn`), smart browser-only Install chip (`#top-install-pill`), and quick Account/Sync pill (`#top-auth-pill`).
+- **Dual Gregorian + Hijri Date Line (`#date-display`):** Always displays both today's Gregorian date and offline Umm al-Qura Hijri date together in one calm line across all 3 languages.
+- **Unified 1-Row Filter Bar (`#task-unified-filter-bar`):** Replaces legacy horizontal-scroll pill rows with two crisp dropdown selectors side-by-side:
+  1. **Smart List Selector** (*My Day, Upcoming, Overdue, High Priority, All Tasks* — with live task counts inside each option)
+  2. **Category Filter** (*All Categories, Deen, Work, Personal, Shopping, Health*)
 - **Instant Live Search:** Collapsible zero-height search bar searches across **task titles, subtasks/steps, categories, and notes** in real time.
 
 ### 3.2 Collapsible Smart Composer (Hidden Power Features!)
@@ -88,21 +86,24 @@
 
 ## Stage 4 — Screen 2: Planner — Dual Hijri & Gregorian Life Planner (`#calendar-view`)
 
-### 4.1 Calendar & Long-Term Plans
+### 4.1 Calendar, Header Quick-Add & Long-Term Plans
 - Seamless **Gregorian + Hijri** dual calendar view with offline Umm al-Qura calculation and customizable Hijri crescent offset.
+- Prominent **`+ Add Plan`** primary CTA right in the Planner header opens the plan modal pre-targeted to the selected day.
 - Add personal multi-day or recurring plans (family visits, bills, trips, fasting goals, study milestones) with optional notes and repetition rules.
 - **"Up Next" Preview:** Highlights upcoming plans and occasions so nothing sneaks up on the user.
 
-### 4.2 Islamic Occasions & 25-Country Official Holidays
-- Built-in verified Islamic calendar events (Ramadan, Laylatul Qadr nights, Eid al-Fitr, Day of Arafah, Eid al-Adha, Ashura, Islamic New Year, White Days) + national/official holidays across **25 supported countries** (Egypt, Saudi Arabia, UAE, Kuwait, Qatar, Jordan, Morocco, Belarus, Russia, Kazakhstan, Uzbekistan, etc.).
+### 4.2 Islamic Occasions & Dual-Country Official Holidays (25 Countries)
+- Built-in verified Islamic calendar events (Ramadan, Laylatul Qadr nights, Eid al-Fitr, Day of Arafah, Eid al-Adha, Ashura, Islamic New Year, White Days) + official national holidays across **25 supported countries** (MENA, Belarus, Russia & CIS).
+- **Dual-Country Coverage (Expat / Dual-Life Standard):** Track **Primary Country (Residence)** AND an optional **Secondary Country (Home / Work)** simultaneously with distinct color badges, a 1-tap **Swap** button, and full cloud sync (`alfaz_country`, `alfaz_country_manual`, `alfaz_country_secondary`).
 - **One-Tap Action:** Tap **"Add to My Day"** on any occasion to turn it into an actionable task instantly.
 
 ---
 
-## Stage 5 — Screen 3: Prayer Reminders, Azan Studio & 3D Qibla (`#prayers-view`)
+## Stage 5 — Screen 3: Prayer Reminders, City Picker, Azan Studio & 3D Qibla (`#prayers-view`)
 
-### 5.1 Live Prayer Countdown & Accuracy
-- Displays all 5 daily prayers + Sunrise with a **live countdown to the next prayer**, current city/country detection (GPS or manual country selector), and timezone-safe conversion.
+### 5.1 Live Prayer Countdown, Calm Location Control & 39-City Manual Picker
+- Displays all 5 daily prayers + Sunrise with a **live countdown to the next prayer** and timezone-safe conversion.
+- **Location Control Card (`#prayer-location-card`):** Never leaves the user stuck on a dead-end "Location denied" warning — combines a calm status indicator, a **39-city manual picker** covering major Arab, Russian/CIS, and global cities (synced across devices via `alfaz_prayer_city`), and a 1-tap **Use My Location** GPS button that updates both Prayer Times and Qibla immediately.
 - **15-Minute Catch-Up Logic + Lock-Screen Alerts:** Ensures prayers aren't silently missed even if the phone browser throttles background timers.
 - **Full-Screen Azan Alert Modal:** Shows prayer name, takbir reminder, **"Listen to Azan"**, **"Stop Azan"**, and **"I Have Prayed"** check-off.
 
@@ -149,6 +150,31 @@
 
 ---
 
+## Stage 6.5 — Screen 4: Sports & Wellness (`#wellness-view`, Live Workout & Routine Editor)
+
+### 6.5.1 Daily Overview, 7-Day Date Strip & Smart Islamic Fasting Companion
+- **Interactive 7-Day Strip (`#wellness-date-strip`):** Jump effortlessly across the week with workout-logged indicators and localized Hijri/Gregorian dates.
+- **Smart Fasting Companion (`#wellness-fasting-card`):** Automatically recognizes Ramadan, Sunnah fasting days (Monday/Thursday, White Days 13–15, Arafah, Ashura), and strictly respects prohibited fasting days (Eid al-Fitr 1 Shawwal & Tashriq 10–13 Dhul-Hijjah). Shows live Suhoor/Iftar timing awareness, allows a 1-tap manual fasting toggle, or single-day dismissal (`Not fasting today`) without losing future detection.
+- **Radial Weekly Goal Ring & Daily Summary (`#wellness-summary-card`):** Clean SVG progress ring tracking weekly completed workouts against the user's goal, live workout streak pill, daily calories/minutes/volume snapshot, and a 1-tap **`+250ml` Quick Water** chip.
+
+### 6.5.2 Prayer-Aware Workouts & Custom Routine Editor (`#routine-editor-modal`)
+- **Prayer-Linked Routine Scheduling:** Every routine can be tied to a daily prayer slot (*After Fajr, Morning, After Dhuhr, After Asr, After Maghrib, After Isha*) so ABDO surfaces the exact scheduled window right alongside the user's local prayer times.
+- **Custom Routine Builder:** Create or edit routines with localized weekday pills, category, estimated duration, and custom exercises (target sets, reps, weight, rest seconds) — synced across devices and included in `.abdo` backups.
+
+### 6.5.3 Crash-Proof Live Workout Session (`#live-workout-modal`)
+- **Zero-Loss Offline Gym Logger:** Every completed set, weight adjustment, or newly added exercise saves immediately into an on-device draft (`alfaz_live_workout_draft`). If the user switches apps, locks the phone, or refreshes mid-workout, a prominent **Resume Active Workout** banner restores the exact session intact.
+- **Wall-Clock Elapsed & Rest Timers:** Powered by real timestamps (`Date.now()`) rather than fragile interval counts, so elapsed duration and rest countdowns (`-15s / +15s / Skip`) remain 100% accurate even when returning from a locked screen, finishing with gentle haptics and an audio chime.
+- **iPhone Standalone First-Tap Protection:** Set checkmarks, quick-add exercise, Finish Workout, and Save Routine buttons prevent keyboard-blur tap loss and use calm inline confirmations (zero native browser popups).
+
+### 6.5.4 Nutrition, Hydration, Meal Logger & Wellness Goals (`#wellness-nutrition-panel`, `#log-meal-modal`, `#wellness-goals-modal`)
+- **Daily Calorie Ring & Macro Progress (`#wellness-nutrition-summary`):** SVG ring tracking consumed vs. target calories, remaining/over balance, burned workout calories, and 4 macro bars (*Protein, Carbs, Fats, Fiber*) — plus a compact Daily Nutrition Glance inside Overview with a 1-tap shortcut into Nutrition.
+- **Hydration & Water Tracker (`#wellness-water-card`):** Displays cups & milliliters progress, highlights the Iftar-to-Suhoor hydration window on fasting days, offers `-250 / +250 / +500 / +750 ml` quick controls, and celebrates hitting the daily water target.
+- **Fasting-Aware Meal Slots & Food Library (`#log-meal-modal`):** Meal slots automatically adapt between *Suhoor / Iftar / Dinner / Night Snack* and *Breakfast / Lunch / Dinner / Snack*. Users can search trilingual built-in foods + personal Custom Foods with live serving multipliers (`0.5×`–`2×`), or quick-log homemade meals and save them into **My Custom Foods** for 1-tap reuse.
+- **Wellness Goals & Preferences (`#wellness-goals-modal`):** Customize daily calories, macros, water goal (with 1-tap presets), weekly workouts target, metric/imperial weight units, and automatic Islamic fasting day detection.
+- **iOS-Only Subtle Keyboard Dictation Hint (`#ios-dictation-hint`):** Shown exclusively to iPhone/iPad web users inside the task composer options drawer (never on Android, Desktop, or native Capacitor), gently reminding them they can tap the native iOS keyboard microphone for instant dictation — dismissible permanently with one tap.
+
+---
+
 ## Stage 7 — Settings, Audio Tones Studio & 3-Layer Data Protection
 
 ### 7.1 Audio Tones Studio (`#audio-studio-modal`)
@@ -191,5 +217,10 @@
 
 ### 8.3 Future Living Updates (Keep This Playbook Growing)
 Whenever a new phase ships, append a short stage update here:
-- **Upcoming — Layer 3:** Full **Russian (`RU`)** UI & Belarus/CIS localized onboarding walkthrough & Russian video scripts.
-- **Upcoming — Phase 4:** **Wellness & Sports (`#wellness-view`)** — launches on ABDO's approved **4-Tab Spacious Mobile Standard** (`My Day | Planner` unified under Tab 1 + `Prayers` + `Library` + `Sports / Wellness`): Workout Logger, Rest Timer, Nutrition/Meals, Fasting Companion & Health Insights.
+- **Shipped — `v70` Major Milestone:**
+  - **Health & Wellness Hub (`#wellness-view`, Tab 4 — `Health` / `الصحة` / `Здоровье`):** 12 filterable WHO/ACSM/NHS training programs, **Front + Back Anatomical Muscle Map SVG** highlighting primary & secondary muscles, **Interactive 48-Exercise Muscle Explorer**, contextual sub-tab headers + balanced Overview (Today's Workout + Nutrition + Water + Fasting Companion), Crash-Proof Live Workout Logger with Readiness/Pause/PRs/MET-Kcal, Discipline Ranks, 10 Real-Data Metallic Badges & Victory Trophy Modal, 64 WHO-referenced foods, Meal Plate Builder & Smart Goals Calculator, plus iOS-only keyboard dictation hint.
+  - **Dual-Country Planner & Clean Language Selector:** Primary + optional Secondary country official holidays across 25 countries, self-healing Makkah fallback guard, `+ Add Plan` header CTA, and clean `🌐 English / العربية / Русский` selector.
+  - **Layer 5 Unified Visual Design System & 4 Curated Themes:** Calm, Islamic Emerald, Warm Sand, and Clear Sky (Light + Dark) in a compact 1-row sidebar appearance bar with full 5-Point Data Lifecycle (`alfatore_theme`).
+  - **Pre-`v70` Mobile UX Polish, Modern Icon Suite & Prayer City Picker:** Dual Gregorian + Hijri header date, 1-row unified task filter bar, bespoke modern duotone SVG navigation icons (with Vital Heart + Sprouting Green Leaf Health icon), 39-city manual prayer picker (`alfaz_prayer_city`), Dynamic Day/Night Father-Tribute Logos & Sadaqah Jariyah memorial (`#sadaqah-modal`).
+- **Upcoming — Phase 6 (Post-`v70`):** Seasonal Auto-Themes (Ramadan/Eid) & Pro Custom Theme Studio.
+- **Upcoming — Phase 7:** **App Store & Google Play Native Wrapper (Capacitor/TWA) + Pro Tier & Groups (`groups_org`).**

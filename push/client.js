@@ -561,8 +561,11 @@
       if (nonCanonical) showWorkshopFlag();
       var warn = document.getElementById('noncanonical-warn');
       if (warn && nonCanonical) {
-        warn.innerHTML = '<i class="fas fa-info-circle me-1"></i>' +
-          (currentLang === 'ar' ? 'لأفضل تجربة وللتذكيرات، ثبّت من الرابط الرئيسي' : 'For install prompts and reminders, use the main link');
+        var msg = (typeof i18n !== 'undefined' && i18n[currentLang] && i18n[currentLang].nonCanonicalWarn) ||
+          (currentLang === 'ar' ? 'لأفضل تجربة وللتذكيرات، ثبّت من الرابط الرئيسي' :
+           currentLang === 'ru' ? 'Для установки и напоминаний откройте основную ссылку' :
+           'For install prompts and reminders, use the main link');
+        warn.innerHTML = '<i class="fas fa-info-circle me-1"></i><span data-i18n="nonCanonicalWarn">' + msg + '</span>';
         warn.classList.remove('hidden');
         warn.addEventListener('click', function () { shareApp(); });
       }
@@ -572,7 +575,7 @@
     try { return new URL(u, location.href).origin === location.origin; } catch (e) { return true; }
   }
   window.shareApp = function () {
-    if (typeof closeSidebarIfOpen === 'function') closeSidebarIfOpen();
+    try { if (typeof closeSidebarIfOpen === 'function') closeSidebarIfOpen(); } catch (e) {}
     var fire = function (u) {
       if (navigator.share) { navigator.share({ title: appDisplayName(currentLang), url: u }).catch(function () {}); return; }
       var done = function () { try { showToast('🔗 ' + (i18n[currentLang].copiedLink || 'Link copied'), 'success'); } catch (e) {} };
@@ -600,7 +603,7 @@
     try {
       var el = document.getElementById('app-version-num');
       if (!el) return;
-      var ver = (window.__abdoPushVersion || window.ABDO_APP_VERSION || 'v69');
+      var ver = (window.__abdoPushVersion || window.ABDO_APP_VERSION || 'v70');
       var state = ls(STATE_KEY);
       var label = state === 'on' ? 'alerts ON' : (state === 'off' ? 'alerts OFF' : 'not asked');
       var sdk = !cfg ? 'no config here' : (!window.OneSignal ? 'sdk missing' : 'sdk loading');

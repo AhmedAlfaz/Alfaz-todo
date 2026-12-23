@@ -52,15 +52,35 @@ function abdo_allowed_kv_keys(): array {
         'alfaz_azan_sound',
         'alfaz_wellness_goals',
         'alfaz_wellness_prefs',
-        'alfaz_tasbih_stats'
+        'alfaz_tasbih_stats',
+        'alfaz_country',
+        'alfaz_country_manual',
+        'alfaz_country_secondary',
+        'alfaz_prayer_city'
     ];
 }
 
 function abdo_sanitize_kv_value(string $k, string $val): ?string {
+    if ($k === 'alfaz_country' || $k === 'alfaz_country_secondary') {
+        $cc = strtoupper(trim($val));
+        if ($cc === '') return '';
+        if (!preg_match('/^[A-Z]{2}$/', $cc)) return null;
+        return $cc;
+    }
+    if ($k === 'alfaz_country_manual') {
+        $m = trim($val);
+        return ($m === '1') ? '1' : '0';
+    }
     if ($k === 'alfatore_theme') {
         $t = strtolower(trim($val));
         if ($t === '' || !preg_match('/^[a-z0-9_-]{1,24}$/', $t)) return null;
         return $t;
+    }
+    if ($k === 'alfaz_prayer_city') {
+        $c = strtolower(trim($val));
+        if ($c === '') return '';
+        if (!preg_match('/^[a-z0-9_-]{1,24}$/', $c)) return null;
+        return $c;
     }
     if ($k === 'alfaz_tasbih_stats') {
         $obj = json_decode($val, true);
@@ -101,11 +121,56 @@ function abdo_sanitize_kv_value(string $k, string $val): ?string {
         $obj = json_decode($val, true);
         if (!is_array($obj)) return null;
         $unit = (($obj['unitSystem'] ?? 'metric') === 'imperial') ? 'imperial' : 'metric';
+        $rawPolicy = (string)($obj['fastingPolicy'] ?? '');
+        if (!in_array($rawPolicy, ['all', 'ramadan_only', 'off'], true)) {
+            $rawPolicy = (array_key_exists('fastingAuto', $obj) && empty($obj['fastingAuto'])) ? 'off' : 'all';
+        }
         $clean = [
-            'unitSystem'  => $unit,
-            'fastingMode' => !empty($obj['fastingMode']),
-            'fastingAuto' => array_key_exists('fastingAuto', $obj) ? !empty($obj['fastingAuto']) : true
+            'unitSystem'    => $unit,
+            'fastingMode'   => !empty($obj['fastingMode']),
+            'fastingAuto'   => ($rawPolicy !== 'off'),
+            'fastingPolicy' => $rawPolicy
         ];
+        $progId = abdo_valid_item_id($obj['activeProgramId'] ?? '');
+        if ($progId !== '') {
+            $clean['activeProgramId'] = $progId;
+        }
+        if (isset($obj['bodyProfile']) && is_array($obj['bodyProfile'])) {
+            $bp = $obj['bodyProfile'];
+            $sex = (($bp['sex'] ?? 'male') === 'female') ? 'female' : 'male';
+            $act = (string)($bp['activity'] ?? 'moderate');
+            if (!in_array($act, ['sedentary', 'light', 'moderate', 'active', 'very_active'], true)) $act = 'moderate';
+            $goal = (string)($bp['goal'] ?? 'maintain');
+            if (!in_array($goal, ['lose', 'maintain', 'gain'], true)) $goal = 'maintain';
+            $clean['bodyProfile'] = [
+                'sex'      => $sex,
+                'age'      => abdo_clamp_int($bp['age'] ?? 30, 13, 100, 30),
+                'heightCm' => abdo_clamp_int($bp['heightCm'] ?? 172, 100, 250, 172),
+                'weightKg' => abdo_clamp_float($bp['weightKg'] ?? 75, 25, 300, 75, 1),
+                'activity' => $act,
+                'goal'     => $goal
+            ];
+        }
+        $intentions = ['strength_amanah', 'energy_worship', 'health_family', 'discipline_habit'];
+        $prefInt = (string)($obj['preferredIntention'] ?? '');
+        if (in_array($prefInt, $intentions, true)) {
+            $clean['preferredIntention'] = $prefInt;
+        }
+        $validBadges = [
+            'first_workout', 'streak_3', 'streak_7', 'who_150_week', 'hydration_hero',
+            'dawn_warrior', 'nutrition_balance', 'pr_breaker', 'fasting_discipline', 'sessions_10'
+        ];
+        if (isset($obj['unlockedBadgeIds']) && is_array($obj['unlockedBadgeIds'])) {
+            $badgesOut = [];
+            foreach ($obj['unlockedBadgeIds'] as $bid) {
+                if (count($badgesOut) >= 20) break;
+                $s = is_string($bid) ? trim($bid) : '';
+                if ($s !== '' && in_array($s, $validBadges, true) && !in_array($s, $badgesOut, true)) {
+                    $badgesOut[] = $s;
+                }
+            }
+            $clean['unlockedBadgeIds'] = $badgesOut;
+        }
         $enc = json_encode($clean, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         return $enc === false ? null : $enc;
     }
@@ -114,7 +179,7 @@ function abdo_sanitize_kv_value(string $k, string $val): ?string {
 
 function abdo_validate_routine(array $item): ?array {
     static $cats = ['Strength', 'Cardio', 'Mobility', 'Core'];
-    static $slots = ['After Fajr', 'Morning', 'Midday', 'After Asr', 'Evening', 'Anytime'];
+    static $slots = ['After Fajr', 'Morning', 'Midday', 'After Dhuhr', 'After Asr', 'Evening', 'Anytime'];
 
     $name = abdo_trim_str($item['name'] ?? '', 100);
     if ($name === '') return null;
@@ -156,8 +221,17 @@ function abdo_validate_routine(array $item): ?array {
         if (isset($ex['nameAr']) && trim((string)$ex['nameAr']) !== '') {
             $entry['nameAr'] = abdo_trim_str($ex['nameAr'], 100);
         }
+        if (isset($ex['nameRu']) && trim((string)$ex['nameRu']) !== '') {
+            $entry['nameRu'] = abdo_trim_str($ex['nameRu'], 100);
+        }
         if (isset($ex['muscleGroupAr']) && trim((string)$ex['muscleGroupAr']) !== '') {
             $entry['muscleGroupAr'] = abdo_trim_str($ex['muscleGroupAr'], 60);
+        }
+        if (isset($ex['muscleGroupRu']) && trim((string)$ex['muscleGroupRu']) !== '') {
+            $entry['muscleGroupRu'] = abdo_trim_str($ex['muscleGroupRu'], 60);
+        }
+        if (isset($ex['muscleKey']) && trim((string)$ex['muscleKey']) !== '') {
+            $entry['muscleKey'] = abdo_trim_str($ex['muscleKey'], 24);
         }
         if (isset($ex['notes']) && trim((string)$ex['notes']) !== '') {
             $entry['notes'] = abdo_trim_str($ex['notes'], 240);
@@ -172,6 +246,11 @@ function abdo_validate_routine(array $item): ?array {
     } else {
         unset($item['nameAr']);
     }
+    if (isset($item['nameRu']) && trim((string)$item['nameRu']) !== '') {
+        $item['nameRu'] = abdo_trim_str($item['nameRu'], 100);
+    } else {
+        unset($item['nameRu']);
+    }
     $item['category'] = $cat;
     $item['scheduleSlot'] = $slot;
     $item['daysOfWeek'] = $days;
@@ -181,6 +260,11 @@ function abdo_validate_routine(array $item): ?array {
         $item['descriptionAr'] = abdo_trim_str($item['descriptionAr'], 300);
     } else {
         unset($item['descriptionAr']);
+    }
+    if (isset($item['descriptionRu']) && trim((string)$item['descriptionRu']) !== '') {
+        $item['descriptionRu'] = abdo_trim_str($item['descriptionRu'], 300);
+    } else {
+        unset($item['descriptionRu']);
     }
     $item['exercises'] = $exercises;
     return $item;
@@ -203,19 +287,23 @@ function abdo_validate_workout_log(array $item): ?array {
         if (!is_array($ex) || ++$exCount > 40) break;
         $exName = abdo_trim_str($ex['name'] ?? '', 100);
         if ($exName === '') continue;
-        $exId = abdo_valid_item_id($ex['exerciseId'] ?? ('ex_' . $exCount));
+        $exId = abdo_valid_item_id($ex['exerciseId'] ?? ($ex['id'] ?? ('ex_' . $exCount)));
         if ($exId === '') $exId = 'ex_' . $exCount;
         $rawSets = is_array($ex['sets'] ?? null) ? $ex['sets'] : [];
         $sets = [];
         $setCount = 0;
         foreach ($rawSets as $s) {
             if (!is_array($s) || ++$setCount > 30) break;
+            $isDone = !empty($s['completed']) || !empty($s['done']);
+            $actualRepsStr = abdo_trim_str($s['actualReps'] ?? ($s['reps'] ?? ''), 24);
             $sets[] = [
                 'setNumber'  => abdo_clamp_int($s['setNumber'] ?? $setCount, 1, 30, $setCount),
-                'targetReps' => abdo_trim_str($s['targetReps'] ?? '', 24),
-                'actualReps' => abdo_trim_str($s['actualReps'] ?? '', 24),
+                'targetReps' => abdo_trim_str($s['targetReps'] ?? $actualRepsStr, 24),
+                'actualReps' => $actualRepsStr,
+                'reps'       => abdo_clamp_int($s['reps'] ?? $actualRepsStr, 0, 1000, 0),
                 'weightKg'   => abdo_clamp_float($s['weightKg'] ?? 0, 0, 1000, 0),
-                'completed'  => !empty($s['completed'])
+                'completed'  => $isDone,
+                'done'       => $isDone
             ];
         }
         $loggedEx = [
@@ -225,11 +313,20 @@ function abdo_validate_workout_log(array $item): ?array {
             'restSeconds' => abdo_clamp_int($ex['restSeconds'] ?? 60, 0, 600, 60),
             'sets'        => $sets
         ];
+        if (isset($ex['muscleKey']) && trim((string)$ex['muscleKey']) !== '') {
+            $loggedEx['muscleKey'] = abdo_trim_str($ex['muscleKey'], 24);
+        }
         if (isset($ex['nameAr']) && trim((string)$ex['nameAr']) !== '') {
             $loggedEx['nameAr'] = abdo_trim_str($ex['nameAr'], 100);
         }
+        if (isset($ex['nameRu']) && trim((string)$ex['nameRu']) !== '') {
+            $loggedEx['nameRu'] = abdo_trim_str($ex['nameRu'], 100);
+        }
         if (isset($ex['muscleGroupAr']) && trim((string)$ex['muscleGroupAr']) !== '') {
             $loggedEx['muscleGroupAr'] = abdo_trim_str($ex['muscleGroupAr'], 60);
+        }
+        if (isset($ex['muscleGroupRu']) && trim((string)$ex['muscleGroupRu']) !== '') {
+            $loggedEx['muscleGroupRu'] = abdo_trim_str($ex['muscleGroupRu'], 60);
         }
         $exercises[] = $loggedEx;
     }
@@ -242,12 +339,26 @@ function abdo_validate_workout_log(array $item): ?array {
     } else {
         unset($item['routineNameAr']);
     }
+    if (isset($item['routineNameRu']) && trim((string)$item['routineNameRu']) !== '') {
+        $item['routineNameRu'] = abdo_trim_str($item['routineNameRu'], 120);
+    } else {
+        unset($item['routineNameRu']);
+    }
     $item['category'] = $cat;
     $item['durationMinutes'] = abdo_clamp_int($item['durationMinutes'] ?? 0, 0, 600, 0);
     $item['caloriesBurned'] = abdo_clamp_int($item['caloriesBurned'] ?? 0, 0, 10000, 0);
     $item['totalVolumeKg'] = abdo_clamp_float($item['totalVolumeKg'] ?? 0, 0, 500000, 0);
     $item['completedSets'] = abdo_clamp_int($item['completedSets'] ?? 0, 0, 500, 0);
     $item['totalSets'] = abdo_clamp_int($item['totalSets'] ?? 0, 0, 500, 0);
+    $item['prBrokenCount'] = abdo_clamp_int($item['prBrokenCount'] ?? 0, 0, 50, 0);
+    $item['wasFasting'] = !empty($item['wasFasting']);
+    $validIntentions = ['strength_amanah', 'energy_worship', 'health_family', 'discipline_habit'];
+    $rawInt = (string)($item['intentionKey'] ?? '');
+    if (in_array($rawInt, $validIntentions, true)) {
+        $item['intentionKey'] = $rawInt;
+    } else {
+        unset($item['intentionKey']);
+    }
     $item['exercises'] = $exercises;
     if (!empty($item['setsArchived'])) {
         $item['setsArchived'] = true;
@@ -281,13 +392,26 @@ function abdo_validate_meal_entry(array $item): ?array {
     } else {
         unset($item['nameAr']);
     }
+    if (isset($item['nameRu']) && trim((string)$item['nameRu']) !== '') {
+        $item['nameRu'] = abdo_trim_str($item['nameRu'], 120);
+    } else {
+        unset($item['nameRu']);
+    }
     $item['servingLabel'] = abdo_trim_str($item['servingLabel'] ?? '', 80);
     if (isset($item['servingLabelAr']) && trim((string)$item['servingLabelAr']) !== '') {
         $item['servingLabelAr'] = abdo_trim_str($item['servingLabelAr'], 80);
     } else {
         unset($item['servingLabelAr']);
     }
+    if (isset($item['servingLabelRu']) && trim((string)$item['servingLabelRu']) !== '') {
+        $item['servingLabelRu'] = abdo_trim_str($item['servingLabelRu'], 80);
+    } else {
+        unset($item['servingLabelRu']);
+    }
     $item['servings'] = abdo_clamp_float($item['servings'] ?? 1, 0.05, 50, 1);
+    if (isset($item['grams']) && is_numeric($item['grams'])) {
+        $item['grams'] = abdo_clamp_int($item['grams'], 0, 5000, 0);
+    }
     $item['calories'] = abdo_clamp_int($item['calories'] ?? 0, 0, 8000, 0);
     $item['protein'] = abdo_clamp_float($item['protein'] ?? 0, 0, 500, 0, 1);
     $item['carbs'] = abdo_clamp_float($item['carbs'] ?? 0, 0, 1000, 0, 1);
@@ -318,11 +442,24 @@ function abdo_validate_custom_food(array $item): ?array {
     } else {
         unset($item['nameAr']);
     }
+    if (isset($item['nameRu']) && trim((string)$item['nameRu']) !== '') {
+        $item['nameRu'] = abdo_trim_str($item['nameRu'], 120);
+    } else {
+        unset($item['nameRu']);
+    }
     $item['servingLabel'] = $serving;
     if (isset($item['servingLabelAr']) && trim((string)$item['servingLabelAr']) !== '') {
         $item['servingLabelAr'] = abdo_trim_str($item['servingLabelAr'], 80);
     } else {
         unset($item['servingLabelAr']);
+    }
+    if (isset($item['servingLabelRu']) && trim((string)$item['servingLabelRu']) !== '') {
+        $item['servingLabelRu'] = abdo_trim_str($item['servingLabelRu'], 80);
+    } else {
+        unset($item['servingLabelRu']);
+    }
+    if (isset($item['servingGrams']) && is_numeric($item['servingGrams'])) {
+        $item['servingGrams'] = abdo_clamp_int($item['servingGrams'], 1, 5000, 100);
     }
     $item['calories'] = abdo_clamp_int($item['calories'] ?? 0, 0, 8000, 0);
     $item['protein'] = abdo_clamp_float($item['protein'] ?? 0, 0, 500, 0, 1);

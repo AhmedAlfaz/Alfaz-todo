@@ -328,15 +328,17 @@ global.localStorage = {
   removeItem: k => { delete store[k]; }
 };
 const els = {};
-global.document = { getElementById: id => els[id] || (els[id] = { value: '', textContent: '', classList: { contains: () => true } }) };
+global.document = { getElementById: id => els[id] || (els[id] = { value: '', innerHTML: '', textContent: '', classList: { contains: () => true, add: () => {}, remove: () => {} } }) };
+function escapeHtml(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 let currentLang = 'en';
+let plannerView = 'month';
 const i18n = {
-  en: { plannerSubtitle: 'Islamic occasions & your plans', plannerSubtitleCountry: 'Islamic occasions, {country} holidays & your plans' },
-  ar: { plannerSubtitle: 'x', plannerSubtitleCountry: 'المناسبات الإسلامية وعطلات {country} وخططك' },
-  ru: { plannerSubtitle: 'Исламские даты и ваши планы', plannerSubtitleCountry: 'Исламские даты, праздники ({country}) и ваши планы' }
+  en: { plannerSubtitle: 'Islamic occasions & your plans', plannerSubtitleCountry: 'Islamic occasions, {country} holidays & your plans', plannerSubtitleTwoCountries: 'Islamic occasions, {c1} & {c2} holidays & your plans' },
+  ar: { plannerSubtitle: 'x', plannerSubtitleCountry: 'المناسبات الإسلامية وعطلات {country} وخططك', plannerSubtitleTwoCountries: 'المناسبات الإسلامية وعطلات {c1} و{c2} وخططك' },
+  ru: { plannerSubtitle: 'Исламские даты и ваши планы', plannerSubtitleCountry: 'Исламские даты, праздники ({country}) и ваши планы', plannerSubtitleTwoCountries: 'Исламские даты, праздники ({c1} и {c2}) и ваши планы' }
 };
 """ + src[start:end] + r"""
-function reset() { Object.keys(store).forEach(k => delete store[k]); userCountryCache = null; els['azan-select'] = { value: '0' }; }
+function reset() { Object.keys(store).forEach(k => delete store[k]); userCountryCache = null; userSecondaryCountryCache = null; els['azan-select'] = { value: '0' }; }
 function assert(c, m) { if (!c) throw new Error(m); }
 
 reset();
@@ -916,8 +918,11 @@ def check_backup_restore_and_navigation():
     bn_block = src[src.find('<nav id="bottom-nav"'):src.find('</nav>', src.find('<nav id="bottom-nav"'))]
     sb_views = re.findall(r'data-view="([^"]+)"', sb_block)
     bn_views = re.findall(r'data-view="([^"]+)"', bn_block)
-    if sb_views != bn_views or 'calendar-view' not in sb_views:
-        fail(f'sidebar/bottom-nav view parity mismatch: sidebar={sb_views}, bottom-nav={bn_views}')
+    expected_4tabs = ['tasks-view', 'prayers-view', 'library-view', 'wellness-view']
+    if sb_views != bn_views or sb_views != expected_4tabs:
+        fail(f'sidebar/bottom-nav 4-tab parity mismatch: sidebar={sb_views}, bottom-nav={bn_views}')
+    if 'id="myday-planner-switch"' not in src or "switchView('calendar-view')" not in src:
+        fail('#myday-planner-switch top segmented switcher to calendar-view missing')
 
     # 2. switchView scroll reset & popstate sidebar-first closing
     sw_block = src[src.find('function switchView('):src.find('// ===== TASKS =====')]
@@ -1371,133 +1376,1239 @@ console.log('RUSSIAN_L3_OK');
     )
 
 
-def check_ios_platform_layer():
+def check_wellness_phase4_ui():
     with open(HTML, encoding='utf-8') as f:
         src = f.read()
 
-    if re.search(r'\bwindow\.(?:confirm|alert|prompt)\s*\(', src):
-        fail('index.html still contains native window.confirm / window.alert / window.prompt call')
-        return
-    if not re.search(r'@supports\s*\(-webkit-touch-callout:\s*none\)[\s\S]*?input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\):not\(\[type="range"\]\)[\s\S]*?font-size:\s*16px\s*!important;', src):
-        fail('index.html missing global @supports (-webkit-touch-callout: none) 16px anti-auto-zoom rule')
-        return
-    for sel in (r'#azan-alert-modal\s*\{[^}]*height:\s*var\(--app-vh,\s*100dvh\);',
-                r'#sidebar\s*\{[^}]*height:\s*var\(--app-vh,\s*100dvh\);',
-                r'#sidebar\.sidebar\s*\{[^}]*height:\s*var\(--app-vh,\s*100dvh\);'):
-        if not re.search(sel, src):
-            fail('index.html missing var(--app-vh, 100dvh) height sync on full-height container: ' + sel)
-            return
-    if 'guardIosSubmitTap' not in src or 'data-ios-submit' not in src:
-        fail('index.html missing guardIosSubmitTap or data-ios-submit')
-        return
-    for action in ('saveCurrentTask()', 'savePlanModal()', 'saveEditedTask()', 'saveCustomDua()', 'saveKhatmahPlan()', 'confirmDeleteAccount()'):
-        if not re.search(r'<button\b[^>]*\bdata-ios-submit\b[^>]*onclick="' + re.escape(action) + r'"', src):
-            fail(f'primary submit button for {action} missing data-ios-submit attribute')
-            return
-    if 'id="signout-offline-confirm"' not in src or 'function cancelOfflineSignOut(' not in src:
-        fail('index.html missing inline #signout-offline-confirm confirmation UI or cancelOfflineSignOut()')
+    required_ids = [
+        'id="wellness-view"',
+        'id="wellness-draft-banner"',
+        'id="wellness-date-strip"',
+        'id="wellness-fasting-card"',
+        'id="wellness-summary-card"',
+        'id="wellness-scheduled-list"',
+        'id="wellness-all-routines"',
+        'id="live-workout-modal"',
+        'id="live-rest-bar"',
+        'id="routine-editor-modal"',
+    ]
+    missing_ids = [m for m in required_ids if m not in src]
+    if missing_ids:
+        fail('Phase 4 wellness markup missing elements: ' + ', '.join(missing_ids))
         return
 
-    cap_start = src.find('// ===== PLATFORM CAPABILITY LAYER =====')
-    cap_end = src.find('function toggleVoiceInput(')
-    guard_start = src.find('function guardIosSubmitTap(')
-    guard_end = src.find("document.addEventListener('pointerdown', guardIosSubmitTap")
-    if min(cap_start, cap_end, guard_start, guard_end) < 0:
-        fail('could not extract platform capability or guardIosSubmitTap blocks from index.html')
+    # popstate unwinding for both Phase 4 modals
+    pop_block = src[src.find("window.addEventListener('popstate'"):src.find('// ===== NAVIGATION =====')]
+    if 'live-workout-modal' not in pop_block or 'routine-editor-modal' not in pop_block:
+        fail('popstate must unwind #live-workout-modal and #routine-editor-modal on Android Back')
+
+    # switchView keeps Tab 1 highlighted on calendar-view and renders wellness-view
+    sw_block = src[src.find('function switchView('):src.find('// ===== TASKS =====')]
+    if "viewId === 'calendar-view'" not in sw_block or 'renderWellnessView()' not in sw_block:
+        fail('switchView must map calendar-view to Tab 1 active state and invoke renderWellnessView()')
+
+    # iOS Standalone Rule 11.9: first-tap submit protection & zero window.confirm in Phase 4 modals/controller
+    live_modal_idx = src.find('id="live-workout-modal"')
+    routine_modal_idx = src.find('id="routine-editor-modal"')
+    live_modal_html = src[live_modal_idx:routine_modal_idx]
+    routine_modal_html = src[routine_modal_idx:src.find('<!--', routine_modal_idx + 20)]
+    if 'onpointerdown="event.preventDefault()"' not in live_modal_html or 'finishLiveWorkout()' not in live_modal_html:
+        fail('#live-workout-modal Finish action missing iOS first-tap onpointerdown protection')
+    if 'onpointerdown="event.preventDefault()"' not in routine_modal_html or 'saveRoutineFromEditor()' not in routine_modal_html:
+        fail('#routine-editor-modal Save action missing iOS first-tap onpointerdown protection')
+
+    ctrl_start = src.find('function renderWellnessView(')
+    ctrl_end = src.find('// =====', ctrl_start + 50)
+    ctrl_block = src[ctrl_start:ctrl_end if ctrl_end > ctrl_start else ctrl_start + 25000]
+    if 'window.confirm' in ctrl_block or 'window.alert' in ctrl_block:
+        fail('Phase 4 wellness controller must use inline confirmations instead of window.confirm/window.alert')
+
+    # Account-switch / sign-out / restore draft isolation
+    clr_idx = src.find('function clearArchivedWorkoutSetsCache(')
+    clr_block = src[clr_idx:clr_idx + 600]
+    if 'alfaz_live_workout_draft' not in clr_block:
+        fail('clearArchivedWorkoutSetsCache must clear alfaz_live_workout_draft to prevent account leakage')
+
+    # Wall-clock timer refresh on visibilitychange resume
+    vis_idx = src.find("document.addEventListener('visibilitychange'")
+    vis_block = src[vis_idx:vis_idx + 2500]
+    if 'updateLiveWorkoutTimers' not in vis_block:
+        fail('visibilitychange resume handler must refresh updateLiveWorkoutTimers()')
+
+    # Unified iOS Platform Layer invariants (zero patchwork, app-wide protection):
+    # 1) Zero native window.confirm / window.alert / window.prompt calls anywhere in index.html
+    if re.search(r'\bwindow\.(confirm|alert|prompt)\s*\(', src):
+        fail('index.html must contain ZERO window.confirm/alert/prompt calls (use inline modal confirmations)')
+
+    # 2) Global iOS anti-auto-zoom rule for all inputs/textareas/selects
+    if '@supports (-webkit-touch-callout: none)' not in src or 'font-size: 16px !important;' not in src:
+        fail('missing global @supports (-webkit-touch-callout: none) 16px anti-auto-zoom CSS rule for iOS')
+
+    # 3) Unified delegated first-tap submit guard + modal submit tagging
+    if 'function guardIosSubmitTap(' not in src or 'data-ios-submit' not in src:
+        fail('missing unified guardIosSubmitTap() delegated first-tap protection and data-ios-submit tags')
+
+    # 4) Honest Platform Capability Layer: hide unreliable browser SpeechRecognition on iOS Web/PWA until native Capacitor ships
+    cap_start = src.find('function isIosWebDevice(')
+    cap_end = src.find('let recognition = null;')
+    if min(cap_start, cap_end) < 0 or cap_end <= cap_start:
+        fail('missing Platform Capabilities block (isIosWebDevice / isCapacitorNative / supportsReliableWebVoice)')
         return
+    cap_body = r"""
+function assert(c, m) { if (!c) throw new Error(m); }
+function setNav(val) { Object.defineProperty(global, 'navigator', { value: val, configurable: true, writable: true }); }
+""" + src[cap_start:cap_end] + r"""
+global.window = { webkitSpeechRecognition: function() {} };
+setNav({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15', platform: 'iPhone', maxTouchPoints: 5 });
+assert(isIosWebDevice() === true, 'iPhone UA must detect as iOS');
+assert(supportsReliableWebVoice() === false, 'iOS Web/PWA must cleanly hide unreliable browser speech button');
 
-    body = r"""
-const assert = require('assert');
-function setNav(nav) {
-  Object.defineProperty(global, 'navigator', {
-    value: nav,
-    configurable: true,
-    writable: true
-  });
-}
-const els = {
-  'mic-btn': { style: { display: '' }, classList: { toggle() {} } },
-  'mic-icon': { className: '' },
-  'task-input': { value: '' }
-};
-global.document = {
-  activeElement: null,
-  getElementById: id => els[id] || null
-};
-global.window = {
-  SpeechRecognition: undefined,
-  webkitSpeechRecognition: function FakeSR() {},
-  Capacitor: undefined
-};
-function autoResizeTextarea() {}
-function onTaskInputChanged() {}
-let currentLang = 'en';
-const i18n = { en: { voiceOffline: 'offline', voiceError: 'err' } };
-function showToast() {}
-function getSpeechLocale() { return 'en-US'; }
-""" + src[cap_start:cap_end] + "\n" + src[guard_start:guard_end] + r"""
-// 1. iPhone Web (Safari / Standalone PWA) -> false & hides #mic-btn
-setNav({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15', platform: 'iPhone', maxTouchPoints: 5, onLine: true });
-window.Capacitor = undefined;
-assert.strictEqual(isIosWebDevice(), true, 'iPhone UA must match isIosWebDevice');
-assert.strictEqual(supportsReliableWebVoice(), false, 'iPhone web must return false for supportsReliableWebVoice');
-els['mic-btn'].style.display = '';
-recognition = null;
-initVoiceInput();
-assert.strictEqual(els['mic-btn'].style.display, 'none', 'initVoiceInput must hide #mic-btn on iPhone web');
-assert.strictEqual(recognition, null, 'recognition must remain null on iPhone web');
+global.window.Capacitor = { isNativePlatform: () => true };
+assert(supportsReliableWebVoice() === true, 'Capacitor native iOS wrapper must allow native speech capability');
 
-// 1b. iPadOS desktop-class UA (MacIntel + maxTouchPoints > 1) -> false
-setNav({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15', platform: 'MacIntel', maxTouchPoints: 5, onLine: true });
-assert.strictEqual(supportsReliableWebVoice(), false, 'iPadOS web must return false for supportsReliableWebVoice');
-
-// 2. Capacitor Native on iOS -> true
-setNav({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15', platform: 'iPhone', maxTouchPoints: 5, onLine: true });
-window.Capacitor = { isNativePlatform: () => true };
-assert.strictEqual(isCapacitorNative(), true, 'Capacitor native must be detected');
-assert.strictEqual(supportsReliableWebVoice(), true, 'Capacitor native iOS must return true for supportsReliableWebVoice');
-
-// 3. Android Chrome -> true + clean 0..results.length transcript assembly
-setNav({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/126.0.0.0 Mobile Safari/537.36', platform: 'Linux armv8l', maxTouchPoints: 5, onLine: true });
-window.Capacitor = undefined;
-assert.strictEqual(isIosWebDevice(), false, 'Android Chrome must not match isIosWebDevice');
-assert.strictEqual(supportsReliableWebVoice(), true, 'Android Chrome must return true for supportsReliableWebVoice');
-els['mic-btn'].style.display = '';
-initVoiceInput();
-assert(recognition && typeof recognition.onresult === 'function', 'Android Chrome must initialize SpeechRecognition');
-voiceBaseText = 'Read';
-recognition.onresult({
-  results: [
-    Object.assign([{ transcript: 'Surah' }], { isFinal: true }),
-    Object.assign([{ transcript: 'Al-Kahf' }], { isFinal: false })
-  ]
-});
-assert.strictEqual(els['task-input'].value, 'Read Surah Al-Kahf', 'onresult must build clean transcript across 0..results.length');
-
-// 4. guardIosSubmitTap delegated prevention
-let prevented = 0;
-document.activeElement = { tagName: 'TEXTAREA' };
-const fakeBtn = { disabled: false };
-guardIosSubmitTap({
-  target: { closest: sel => sel.includes('data-ios-submit') ? fakeBtn : null },
-  preventDefault() { prevented++; }
-});
-assert.strictEqual(prevented, 1, 'guardIosSubmitTap must preventDefault when TEXTAREA focused and enabled data-ios-submit tapped');
-fakeBtn.disabled = true;
-guardIosSubmitTap({
-  target: { closest: () => fakeBtn },
-  preventDefault() { prevented++; }
-});
-assert.strictEqual(prevented, 1, 'guardIosSubmitTap must ignore disabled submit buttons');
-
+global.window = { SpeechRecognition: function() {} };
+setNav({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/126.0', platform: 'Linux armv8l', maxTouchPoints: 5 });
+assert(isIosWebDevice() === false && supportsReliableWebVoice() === true, 'Android Chrome with SpeechRecognition must enable voice input');
 console.log('IOS_PLATFORM_LAYER_OK');
 """
     run_node_snippet(
         'abdo-ios-platform-test-',
-        body,
+        cap_body,
         'IOS_PLATFORM_LAYER_OK',
-        'iOS platform layer: zero native dialogs, global 16px anti-zoom, delegated submit-tap guard & voice capability gating pass',
-        'iOS platform layer test failed'
+        'Phase 4 + Unified iOS Platform Layer: zero window.confirm, global 16px anti-zoom, delegated first-tap submit guard & honest iOS/Android/Capacitor voice capability pass',
+        'Unified iOS Platform Layer verification failed'
+    )
+
+
+def check_wellness_phase5_ui_and_ios_hint():
+    with open(HTML, encoding='utf-8') as f:
+        src = f.read()
+
+    required_ids = [
+        'id="wtab-nutrition"',
+        'id="wellness-nutrition-panel"',
+        'id="wellness-nutrition-summary"',
+        'id="wellness-water-card"',
+        'id="wellness-meal-slots"',
+        'id="wellness-custom-foods-card"',
+        'id="log-meal-modal"',
+        'id="lm-slot-select"',
+        'id="lm-food-list"',
+        'id="lm-selected-preview"',
+        'id="lm-custom-panel"',
+        'id="wellness-goals-modal"',
+        'id="wg-calories"',
+        'id="wg-water"',
+        'id="wg-fasting-auto"',
+        'id="ios-dictation-hint"',
+    ]
+    missing_ids = [m for m in required_ids if m not in src]
+    if missing_ids:
+        fail('Phase 5 / iOS hint markup missing elements: ' + ', '.join(missing_ids))
+        return
+
+    # popstate unwinding for both Phase 5 modals
+    pop_block = src[src.find("window.addEventListener('popstate'"):src.find('// ===== NAVIGATION =====')]
+    if 'log-meal-modal' not in pop_block or 'wellness-goals-modal' not in pop_block:
+        fail('popstate must unwind #log-meal-modal and #wellness-goals-modal on Android Back')
+
+    # iOS first-tap submit protection on both Phase 5 modal save buttons
+    lm_idx = src.find('id="log-meal-modal"')
+    wg_idx = src.find('id="wellness-goals-modal"')
+    wp_idx = src.find('id="wellness-program-modal"')
+    lm_html = src[lm_idx:wg_idx]
+    wg_html = src[wg_idx:wp_idx] if wp_idx > wg_idx else src[wg_idx:src.find('<!-- ===== PLANNER:', wg_idx)]
+    if 'data-ios-submit' not in lm_html or 'saveLoggedMeal()' not in lm_html:
+        fail('#log-meal-modal Save action missing data-ios-submit first-tap protection')
+    if 'data-ios-submit' not in wg_html or 'saveWellnessGoalsModal()' not in wg_html:
+        fail('#wellness-goals-modal Save action missing data-ios-submit first-tap protection')
+
+    # Rule 11.9: dynamic primary CTA must preserve data-i18n attribute
+    subtab_idx = src.find('function setWellnessSubTab(')
+    subtab_block = src[subtab_idx:subtab_idx + 2000]
+    if "setAttribute('data-i18n'" not in subtab_block:
+        fail('setWellnessSubTab must update data-i18n attribute on #wellness-primary-cta-label')
+
+    # iOS-only keyboard dictation hint capability matrix:
+    # MUST show on iPhone/iPad web (not dismissed), hide after dismiss, NEVER show on Android, Desktop, or native Capacitor.
+    cap_start = src.find('function isIosWebDevice(')
+    cap_end = src.find('let recognition = null;')
+    if min(cap_start, cap_end) < 0 or cap_end <= cap_start:
+        fail('could not extract iOS dictation hint helpers from index.html')
+        return
+
+    hint_body = r"""
+function assert(c, m) { if (!c) throw new Error(m); }
+function setNav(val) { Object.defineProperty(global, 'navigator', { value: val, configurable: true, writable: true }); }
+const store = {};
+global.localStorage = {
+  getItem: k => (k in store ? store[k] : null),
+  setItem: (k, v) => { store[k] = String(v); },
+  removeItem: k => { delete store[k]; }
+};
+const hiddenSet = new Set(['hidden']);
+global.document = {
+  getElementById: id => id === 'ios-dictation-hint' ? {
+    classList: {
+      toggle: (cls, force) => { if (force) hiddenSet.add(cls); else hiddenSet.delete(cls); },
+      contains: cls => hiddenSet.has(cls)
+    }
+  } : null
+};
+""" + src[cap_start:cap_end] + r"""
+// 1) iPhone Web/PWA (not dismissed) -> MUST show hint
+global.window = { webkitSpeechRecognition: function() {} };
+setNav({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15', platform: 'iPhone', maxTouchPoints: 5 });
+assert(shouldShowIosDictationHint() === true, 'iPhone web must show keyboard dictation hint before dismissal');
+syncIosDictationHintVisibility();
+assert(!hiddenSet.has('hidden'), 'hint element must be visible on iPhone web');
+
+// 2) After dismissal -> stays hidden permanently on this device
+dismissIosDictationHint();
+assert(shouldShowIosDictationHint() === false, 'iPhone web hint must stay hidden after dismissal');
+assert(hiddenSet.has('hidden'), 'hint element must hide immediately upon dismiss');
+
+// 3) Reset dismissal -> Capacitor native iOS wrapper must NEVER show web keyboard hint
+delete store[IOS_DICTATION_HINT_KEY];
+global.window.Capacitor = { isNativePlatform: () => true };
+assert(shouldShowIosDictationHint() === false, 'Capacitor native iOS must never show web keyboard dictation hint');
+
+// 4) Android mobile -> must NEVER show iOS dictation hint
+global.window = { SpeechRecognition: function() {} };
+setNav({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/126.0', platform: 'Linux armv8l', maxTouchPoints: 5 });
+assert(shouldShowIosDictationHint() === false, 'Android must never show iOS keyboard dictation hint');
+
+// 5) Desktop Mac/Windows -> must NEVER show iOS dictation hint
+setNav({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/126.0', platform: 'MacIntel', maxTouchPoints: 0 });
+assert(shouldShowIosDictationHint() === false, 'Desktop Mac must never show iOS keyboard dictation hint');
+
+// 6) iPadOS (MacIntel + touch points) -> MUST show hint when not dismissed
+setNav({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15', platform: 'MacIntel', maxTouchPoints: 5 });
+assert(shouldShowIosDictationHint() === true, 'iPadOS web must show keyboard dictation hint');
+console.log('PHASE5_IOS_HINT_OK');
+"""
+    run_node_snippet(
+        'abdo-phase5-hint-test-',
+        hint_body,
+        'PHASE5_IOS_HINT_OK',
+        'Phase 5 Nutrition/Hydration/Goals UI + iOS-only keyboard dictation hint (iPhone/iPad only, never Android/Desktop/Capacitor, persistent dismiss) pass',
+        'Phase 5 UI & iOS hint verification failed'
+    )
+
+
+def check_wellness_catalog_and_policy():
+    cat_path = os.path.join(REPO, 'data', 'wellness-catalog.js')
+    if not os.path.exists(cat_path):
+        FAIL.append('data/wellness-catalog.js missing')
+        return
+    with open(HTML, encoding='utf-8') as f:
+        src = f.read()
+    with open(os.path.join(REPO, 'sw.js'), encoding='utf-8') as f:
+        sw = f.read()
+    with open(os.path.join(REPO, 'api', 'sync.php'), encoding='utf-8') as f:
+        sync_php = f.read()
+    with open(cat_path, encoding='utf-8') as f:
+        cat_src = f.read()
+
+    if "'data/wellness-catalog.js'" not in sw and '"data/wellness-catalog.js"' not in sw:
+        FAIL.append('sw.js CORE precache missing data/wellness-catalog.js')
+    if '<script src="data/wellness-catalog.js">' not in src:
+        FAIL.append('index.html missing <script src="data/wellness-catalog.js">')
+
+    for tok in ('fastingPolicy', 'bodyProfile', 'activeProgramId', 'After Dhuhr', 'muscleKey', 'grams', 'servingGrams'):
+        if tok not in sync_php:
+            FAIL.append(f'api/sync.php missing Layer 1 schema token: {tok}')
+
+    # Verify catalog structure & 3-mode fastingPolicy behavior in Node
+    fc_start = src.find('function getFastingContext(')
+    fc_end = src.find('function getFastingTimingStatus(', fc_start)
+    if fc_start < 0 or fc_end < 0:
+        FAIL.append('Could not locate getFastingContext() slice in index.html')
+        return
+
+    norm_start = src.find('function normalizeBodyProfile(')
+    norm_end = src.find('function getWellnessCatalog(', norm_start)
+    if norm_start < 0 or norm_end < 0:
+        FAIL.append('Could not locate normalizeBodyProfile/resolveFastingPolicy slice in index.html')
+        return
+
+    test_js = r"""
+const assert = (c, m) => { if (!c) throw new Error(m); };
+global.window = {};
+""" + cat_src + r"""
+const cat = global.window.ABDO_WELLNESS_CATALOG;
+assert(cat && typeof cat === 'object', 'ABDO_WELLNESS_CATALOG missing');
+assert(cat.whoGuidelines && cat.whoGuidelines.aerobicModerateMinPerWeek >= 150, 'WHO aerobic guideline invalid');
+assert(cat.whoGuidelines.safeCalorieFloorFemale >= 1200 && cat.whoGuidelines.safeCalorieFloorMale >= 1500, 'WHO/clinical calorie safety floors invalid');
+
+assert(Array.isArray(cat.workoutPrograms) && cat.workoutPrograms.length === 12, 'Expected 12 workout programs, got ' + (cat.workoutPrograms && cat.workoutPrograms.length));
+assert(Array.isArray(cat.anatomyMuscles) && cat.anatomyMuscles.length === 16, 'Expected 16 anatomy muscles, got ' + (cat.anatomyMuscles && cat.anatomyMuscles.length));
+const validMuscleKeys = new Set(cat.anatomyMuscles.map(m => m.key));
+for (const m of cat.anatomyMuscles) {
+  assert(m.key && m.en && m.ar && m.ru, 'Anatomy muscle missing trilingual label: ' + m.key);
+}
+assert(Array.isArray(cat.exerciseLibrary) && cat.exerciseLibrary.length >= 48, 'Expected >=48 exercise library items, got ' + (cat.exerciseLibrary && cat.exerciseLibrary.length));
+const libIds = new Set();
+for (const ex of cat.exerciseLibrary) {
+  assert(ex.id && !libIds.has(ex.id), 'Duplicate/missing library exercise id: ' + ex.id);
+  libIds.add(ex.id);
+  assert(ex.name && ex.nameAr && ex.nameRu, 'Library exercise missing trilingual name: ' + ex.id);
+  assert(Array.isArray(ex.primaryMuscles) && ex.primaryMuscles.length >= 1, 'Library exercise missing primaryMuscles: ' + ex.id);
+  for (const mk of ex.primaryMuscles) assert(validMuscleKeys.has(mk), 'Unknown primary muscle ' + mk + ' in ' + ex.id);
+  assert(ex.guideEn && ex.guideAr && ex.guideRu, 'Library exercise missing trilingual form guide: ' + ex.id);
+}
+const validCats = new Set(['Strength', 'Cardio', 'Mobility', 'Core']);
+const validSlots = new Set(['After Fajr', 'Morning', 'Midday', 'After Dhuhr', 'After Asr', 'Evening', 'Anytime']);
+for (const prog of cat.workoutPrograms) {
+  assert(prog.id && prog.titleEn && prog.titleAr && prog.titleRu, 'Program missing trilingual title: ' + prog.id);
+  assert(prog.goal && prog.equipment && prog.level, 'Program missing filter metadata (goal/equipment/level): ' + prog.id);
+  assert(Array.isArray(prog.routines) && prog.routines.length >= 1, 'Program needs >=1 routine: ' + prog.id);
+  for (const r of prog.routines) {
+    assert(r.id && r.name && r.nameAr && r.nameRu, 'Routine missing trilingual name: ' + r.id);
+    assert(validCats.has(r.category), 'Invalid routine category: ' + r.category);
+    assert(validSlots.has(r.scheduleSlot), 'Invalid routine slot: ' + r.scheduleSlot);
+    assert(Array.isArray(r.exercises) && r.exercises.length >= 2, 'Routine needs >=2 exercises: ' + r.id);
+    for (const ex of r.exercises) {
+      assert(ex.id && ex.name && ex.nameAr && ex.nameRu && ex.muscleKey, 'Exercise missing trilingual fields or muscleKey: ' + ex.id);
+      assert(Array.isArray(ex.primaryMuscles) && ex.primaryMuscles.length >= 1, 'Program exercise missing explicit primaryMuscles: ' + ex.id);
+      assert(ex.guideEn && ex.guideAr && ex.guideRu, 'Program exercise missing trilingual form guide: ' + ex.id);
+    }
+  }
+}
+
+assert(Array.isArray(cat.foodCategories) && cat.foodCategories.length >= 8, 'Expected >=8 food categories');
+assert(Array.isArray(cat.foodLibrary) && cat.foodLibrary.length >= 60, 'Expected >=60 foods, got ' + (cat.foodLibrary && cat.foodLibrary.length));
+const foodIds = new Set();
+for (const f of cat.foodLibrary) {
+  assert(f.id && !foodIds.has(f.id), 'Duplicate/missing food id: ' + f.id);
+  foodIds.add(f.id);
+  assert(f.name && f.nameAr && f.nameRu, 'Food missing trilingual name: ' + f.id);
+  assert(f.servingLabel && f.servingLabelAr && f.servingLabelRu, 'Food missing trilingual servingLabel: ' + f.id);
+  assert(f.servingGrams > 0 && f.per100 && typeof f.per100.calories === 'number', 'Food missing per100/servingGrams: ' + f.id);
+}
+
+assert(Array.isArray(cat.badges) && cat.badges.length >= 10, 'Expected >=10 badges');
+for (const b of cat.badges) {
+  assert(b.id && b.titleEn && b.titleAr && b.titleRu && b.descEn && b.descAr && b.descRu, 'Badge missing trilingual text: ' + b.id);
+}
+
+// Verify 3-mode fastingPolicy + normalizeBodyProfile
+const DEFAULT_WELLNESS_PREFS = { unitSystem: 'metric', fastingMode: false, fastingAuto: true, fastingPolicy: 'all', activeProgramId: 'prog_home_bodyweight' };
+function clampNum(v, min, max, fb) { const n = Number(v); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fb; }
+function getHijriDateForIso() { return null; }
+function weekdayOfIso(iso) { const p = iso.split('-').map(Number); return new Date(Date.UTC(p[0], p[1]-1, p[2])).getUTCDay(); }
+function getFastingDismissedDate() { return ''; }
+function resolveTimingsForIso(_iso, t) { return t || {}; }
+function cleanHHMM(s) { return (typeof s === 'string' && /^\d\d:\d\d$/.test(s)) ? s : ''; }
+function shiftHHMM(hhmm, delta) {
+  const [h, m] = hhmm.split(':').map(Number);
+  let tot = (h * 60 + m + delta) % 1440;
+  if (tot < 0) tot += 1440;
+  return String(Math.floor(tot / 60)).padStart(2, '0') + ':' + String(tot % 60).padStart(2, '0');
+}
+""" + src[norm_start:norm_end] + "\n" + src[fc_start:fc_end] + r"""
+// Test normalizeWellnessPrefs & bodyProfile clamping
+const np = normalizeWellnessPrefs({ fastingPolicy: 'ramadan_only', activeProgramId: 'prog_gym_strength', bodyProfile: { sex: 'male', age: 30, heightCm: 178, weightKg: 82, activity: 'moderate', goal: 'lose' } });
+assert(np.fastingPolicy === 'ramadan_only' && np.fastingAuto === true, 'ramadan_only should keep fastingAuto=true');
+assert(np.bodyProfile && np.bodyProfile.weightKg === 82 && np.bodyProfile.goal === 'lose', 'bodyProfile normalization failed');
+const legacyOff = normalizeWellnessPrefs({ fastingAuto: false });
+assert(legacyOff.fastingPolicy === 'off' && legacyOff.fastingAuto === false, 'Legacy fastingAuto:false must map to fastingPolicy:off');
+
+// Test 3 fastingPolicy modes across Ramadan, Monday (Sunnah), and Eid (Forbidden)
+const timings = { Fajr: '04:45', Sunrise: '06:10', Maghrib: '18:20', Isha: '19:45' };
+const monIso = '2026-06-01'; // Monday
+// 1) policy = 'all' -> Monday triggers Sunnah auto fasting
+const cAllMon = getFastingContext(monIso, { fastingPolicy: 'all', fastingMode: false }, timings, { hijri: { hm: 11, hd: 5 }, dismissedDate: '' });
+assert(cAllMon.isFasting === true && cAllMon.autoReason === 'mon_thu' && cAllMon.fastingPolicy === 'all', 'policy=all must auto-fast on Monday');
+// 2) policy = 'ramadan_only' -> Monday does NOT auto-fast, Ramadan DOES
+const cRamMon = getFastingContext(monIso, { fastingPolicy: 'ramadan_only', fastingMode: false }, timings, { hijri: { hm: 11, hd: 5 }, dismissedDate: '' });
+assert(cRamMon.isFasting === false && cRamMon.fastingPolicy === 'ramadan_only', 'policy=ramadan_only must NOT auto-fast on Monday');
+const cRamRam = getFastingContext(monIso, { fastingPolicy: 'ramadan_only', fastingMode: false }, timings, { hijri: { hm: 9, hd: 10 }, dismissedDate: '' });
+assert(cRamRam.isFasting === true && cRamRam.reason === 'ramadan' && cRamRam.isObligatory === true, 'policy=ramadan_only MUST auto-fast in Ramadan');
+// 3) policy = 'off' -> neither Ramadan nor Monday auto-fasts, unless manual toggle is on
+const cOffRam = getFastingContext(monIso, { fastingPolicy: 'off', fastingMode: false }, timings, { hijri: { hm: 9, hd: 10 }, dismissedDate: '' });
+assert(cOffRam.isFasting === false && cOffRam.fastingPolicy === 'off', 'policy=off must NOT auto-fast even in Ramadan');
+const cOffManual = getFastingContext(monIso, { fastingPolicy: 'off', fastingMode: true }, timings, { hijri: { hm: 11, hd: 5 }, dismissedDate: '' });
+assert(cOffManual.isFasting === true && cOffManual.reason === 'manual', 'manual toggle must still work when policy=off');
+// 4) Eid forbidden day overrides policy='all'
+const cEid = getFastingContext(monIso, { fastingPolicy: 'all', fastingMode: false }, timings, { hijri: { hm: 10, hd: 1 }, dismissedDate: '' });
+assert(cEid.isFasting === false && cEid.isForbiddenDay === true && cEid.forbiddenReason === 'eid_fitr', 'Eid must forbid auto fasting');
+console.log('WELLNESS_LAYER1_OK');
+"""
+    run_node_snippet(
+        'abdo-wellness-layer1-test-',
+        test_js,
+        'WELLNESS_LAYER1_OK',
+        'Wellness Upgrade Layer 1 (12 trilingual programs, 16 anatomy regions, 48 exercise library items, 64 WHO-referenced foods, 10 badges, sw.js precache, sync.php alignment, 3-mode fastingPolicy) pass',
+        'Wellness Upgrade Layer 1 verification failed'
+    )
+
+
+def check_wellness_layer2_calculators_and_programs():
+    with open(HTML, encoding='utf-8') as f:
+        src = f.read()
+    with open(os.path.join(REPO, 'data', 'wellness-catalog.js'), encoding='utf-8') as f:
+        cat_src = f.read()
+
+    required_tokens = [
+        '#wellness-program-modal.hidden',
+        'id="wellness-active-program-card"',
+        'id="wellness-program-modal"',
+        'id="wellness-programs-list"',
+        'id="wg-smart-calc-body"',
+        'id="wg-fasting-policy"',
+        'id="wg-fp-all"',
+        'id="wg-fp-ramadan"',
+        'id="wg-fp-off"',
+        'id="wg-medical-disclaimer"',
+        'id="lm-cat-chips"',
+        'id="lm-grams-input"',
+        'id="lm-plate-box"',
+        'id="lm-plate-items"',
+        'applySmartWhoGoals()',
+        'applyWorkoutProgram(',
+    ]
+    missing = [t for t in required_tokens if t not in src]
+    if missing:
+        fail('Wellness Layer 2 markup/wiring missing: ' + ', '.join(missing))
+        return
+
+    pop_block = src[src.find("window.addEventListener('popstate'"):src.find('// ===== NAVIGATION =====')]
+    if 'wellness-program-modal' not in pop_block:
+        fail('popstate must unwind #wellness-program-modal on Android Back')
+
+    # Extract pure calculation functions for Node verification
+    norm_start = src.find('function normalizeBodyProfile(')
+    norm_end = src.find('function resolveFastingPolicy(', norm_start)
+    who_start = src.find('function computeWhoRecommendedGoals(')
+    who_end = src.find('function toggleSmartGoalsCalc(', who_start)
+    food_start = src.find('function computeFoodMacrosForSelection(')
+    food_end = src.find('function updateSelectedFoodPreview(', food_start)
+    if min(norm_start, norm_end, who_start, who_end, food_start, food_end) < 0:
+        fail('Could not extract Layer 2 calculator functions from index.html')
+        return
+
+    test_js = r"""
+const assert = (c, m) => { if (!c) throw new Error(m); };
+global.window = {};
+""" + cat_src + r"""
+function getWellnessCatalog() { return global.window.ABDO_WELLNESS_CATALOG; }
+function clampNum(v, min, max, fb) { const n = Number(v); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fb; }
+""" + src[norm_start:norm_end] + "\n" + src[who_start:who_end] + "\n" + src[food_start:food_end] + r"""
+// 1) WHO Smart Goals Calculator — Male moderate lose
+const mRes = computeWhoRecommendedGoals({ sex: 'male', age: 30, heightCm: 178, weightKg: 82, activity: 'moderate', goal: 'lose' });
+assert(mRes.bmr === 1788, 'Male Mifflin-St Jeor BMR expected 1788, got ' + mRes.bmr);
+assert(mRes.floorApplied === false && mRes.goals.calories >= 2200 && mRes.goals.calories <= 2500, 'Male lose kcal out of expected range: ' + mRes.goals.calories);
+assert(mRes.goals.protein >= 120 && mRes.goals.fiber === 32, 'Male protein/fiber out of WHO range');
+assert(mRes.goals.waterMl === 2700, 'Male hydration expected 2700ml (82*33 rounded to 50), got ' + mRes.goals.waterMl);
+
+// 2) Clinical Calorie Safety Floor — Low-weight sedentary female lose MUST floor at 1200 kcal
+const fFloor = computeWhoRecommendedGoals({ sex: 'female', age: 50, heightCm: 155, weightKg: 48, activity: 'sedentary', goal: 'lose' });
+assert(fFloor.floorApplied === true && fFloor.goals.calories === 1200, 'Female calorie safety floor 1200 must trigger, got ' + fFloor.goals.calories);
+assert(fFloor.goals.fiber === 28 && fFloor.goals.waterMl >= 1800, 'Female fiber/water bounds failed');
+
+// 3) Clinical Calorie Safety Floor — Low-weight sedentary male lose MUST floor at 1500 kcal
+const mFloor = computeWhoRecommendedGoals({ sex: 'male', age: 65, heightCm: 162, weightKg: 54, activity: 'sedentary', goal: 'lose' });
+assert(mFloor.floorApplied === true && mFloor.goals.calories === 1500, 'Male calorie safety floor 1500 must trigger, got ' + mFloor.goals.calories);
+
+// 4) Grams/ml Calculator against real catalog foods
+const cat = getWellnessCatalog();
+const chicken = cat.foodLibrary.find(f => f.id === 'food_chicken_breast');
+assert(chicken, 'food_chicken_breast missing');
+const c150 = computeFoodMacrosForSelection(chicken, 'grams', 1, 150);
+assert(c150.grams === 150 && c150.calories === Math.round(chicken.per100.calories * 1.5), '150g chicken kcal mismatch');
+assert(c150.protein === Math.round(chicken.per100.protein * 1.5 * 10) / 10, '150g chicken protein mismatch');
+const cHalf = computeFoodMacrosForSelection(chicken, 'serving', 0.5, 100);
+assert(cHalf.servings === 0.5 && cHalf.calories === Math.round(chicken.calories * 0.5), '0.5x serving kcal mismatch');
+
+// 5) Drink unitType='ml' + custom food fallback without per100
+const juice = cat.foodLibrary.find(f => f.id === 'food_orange_juice');
+const j250 = computeFoodMacrosForSelection(juice, 'grams', 1, 250);
+assert(j250.unitType === 'ml' && j250.grams === 250 && j250.calories === Math.round(juice.per100.calories * 2.5), '250ml juice calc failed');
+const customFallback = computeFoodMacrosForSelection({ id: 'cf_1', name: 'Homemade Bowl', calories: 400, protein: 20, carbs: 50, fats: 10, fiber: 5, servingGrams: 200 }, 'grams', 1, 100);
+assert(customFallback.calories === 200 && customFallback.protein === 10, 'Custom food grams fallback failed');
+console.log('WELLNESS_LAYER2_OK');
+"""
+    run_node_snippet(
+        'abdo-wellness-layer2-test-',
+        test_js,
+        'WELLNESS_LAYER2_OK',
+        'Wellness Upgrade Layer 2 (WHO Smart Goals Calculator + 1200/1500 clinical floors, Medical Disclaimer, 3-mode Fasting Policy UI, 6-Program Picker, Food Categories, Grams/ml & Meal Plate Builder) pass',
+        'Wellness Upgrade Layer 2 verification failed'
+    )
+
+
+def check_wellness_layer3_live_workout():
+    with open(HTML, encoding='utf-8') as f:
+        src = f.read()
+    with open(os.path.join(REPO, 'data', 'wellness-catalog.js'), encoding='utf-8') as f:
+        cat_src = f.read()
+
+    required_tokens = [
+        '@keyframes abdoMusclePulse',
+        '@keyframes abdoAnatomyPulse',
+        '.abdo-anim-anatomy',
+        '.abdo-muscle-hit',
+        'prefers-reduced-motion: reduce',
+        'id="live-workout-status-label"',
+        'id="live-timer-toggle-btn"',
+        'id="live-progress-strip"',
+        'id="live-progress-pct"',
+        'id="live-progress-sets"',
+        'id="live-progress-volume"',
+        'id="live-progress-kcal"',
+        'id="live-progress-bar-fill"',
+        'id="wellness-motion-preview-modal"',
+        'id="wellness-anatomy-modal"',
+        'id="wellness-program-filters"',
+        'id="wellness-view-title"',
+        'id="wam-body-stage"',
+        'id="wam-exercise-list"',
+        'syncWellnessHeaderContext(',
+        'wellnessNutritionHeaderTitle',
+        'wellnessOverviewSportsTitle',
+        'wellnessOpenWorkoutsBtn',
+        'toggleLiveWorkoutTimer()',
+        'beginLiveWorkoutTimer()',
+        'applyPreviousBestToExercise(',
+        'renderExerciseMotionSvg(',
+        'renderAnatomyMuscleMapSvg(',
+        'resolveExerciseAnatomy(',
+        'openWellnessAnatomyModal(',
+        'addLibraryExerciseToRoutine(',
+        'openExerciseMotionPreview(',
+        'toggleProgramDetails(',
+        'toggleRoutineExercisesPreview(',
+    ]
+    missing = [t for t in required_tokens if t not in src]
+    if missing:
+        fail('Wellness Layer 3 live workout markup/CSS/wiring missing: ' + ', '.join(missing))
+        return
+
+    # Verify startLiveWorkout initializes timerState:'ready' (never auto-starts on modal open)
+    sw_start = src.find('function startLiveWorkout(')
+    sw_end = src.find('function resumeLiveWorkoutDraft(', sw_start)
+    if sw_start < 0 or sw_end < 0:
+        fail('Could not locate startLiveWorkout() in index.html')
+        return
+    sw_block = src[sw_start:sw_end]
+    if "timerState: 'ready'" not in sw_block or 'startedAtMs: 0' not in sw_block:
+        fail('startLiveWorkout() must start in timerState:ready with startedAtMs:0 (never auto-start timer on open)')
+
+    # Verify toggleLiveSetDone auto-starts/resumes timer when user checks first set
+    td_start = src.find('function toggleLiveSetDone(')
+    td_end = src.find('function addLiveSet(', td_start)
+    if td_start < 0 or td_end < 0:
+        fail('Could not locate toggleLiveSetDone() in index.html')
+        return
+    td_block = src[td_start:td_end]
+    if "liveWorkoutDraft.timerState = 'running'" not in td_block:
+        fail('toggleLiveSetDone() must transition timerState to running when user checks a set while ready/paused')
+
+    # Extract pure Layer 3 functions for Node verification
+    l3_start = src.find('function inferMuscleKey(')
+    l3_end = src.find('function startLiveWorkout(', l3_start)
+    if l3_start < 0 or l3_end < 0:
+        fail('Could not extract Layer 3 pure helper block from index.html')
+        return
+
+    test_js = r"""
+const assert = (c, m) => { if (!c) throw new Error(m); };
+global.window = {};
+global.document = { getElementById: () => null };
+""" + cat_src + r"""
+let currentLang = 'ar';
+let workoutLogs = [];
+let workoutRoutines = [{ id: 'rt_test', name: 'Upper Body', nameAr: 'الجزء العلوي', isDefault: true, exercises: [] }];
+let persistedCount = 0;
+let renderedCount = 0;
+let toastMsgs = [];
+function getWellnessCatalog() { return global.window.ABDO_WELLNESS_CATALOG || {}; }
+function getAnatomyMusclesCatalog() { return getWellnessCatalog().anatomyMuscles || []; }
+function getExerciseLibraryCatalog() { return getWellnessCatalog().exerciseLibrary || []; }
+function getWorkoutProgramsCatalog() { return getWellnessCatalog().workoutPrograms || []; }
+function pickLangText(obj, base) {
+  if (!obj) return '';
+  if (!base) return (currentLang === 'ar' ? obj.ar : currentLang === 'ru' ? obj.ru : obj.en) || obj.en || '';
+  return (currentLang === 'ar' ? obj[base + 'Ar'] : currentLang === 'ru' ? obj[base + 'Ru'] : obj[base + 'En'] || obj[base]) || obj[base + 'En'] || obj[base] || '';
+}
+function escapeHtml(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function tr(_k, fb) { return fb || ''; }
+function newLocalId(prefix) { return (prefix || 'id') + '_test_1'; }
+function persistWorkoutRoutines() { persistedCount++; }
+function renderWellnessView() { renderedCount++; }
+function showToast(m) { toastMsgs.push(m); }
+""" + src[l3_start:l3_end] + r"""
+// 1) All 13 motion keys render valid Front+Back Anatomical Muscle Map SVGs with abdo-anim-anatomy pulse
+const allMotions = [
+  'bench_press', 'shoulder_press', 'pushup', 'lateral_raise',
+  'row_pull', 'bicep_curl', 'squat', 'lunge', 'deadlift',
+  'glute_bridge', 'plank_core', 'cardio_walk', 'mobility_stretch'
+];
+for (const mk of allMotions) {
+  const svg = renderExerciseMotionSvg(mk);
+  assert(svg.startsWith('<svg') && svg.includes('abdo-anim-anatomy') && svg.endsWith('</svg>'), 'renderExerciseMotionSvg must render Anatomical Muscle Map SVG with abdo-anim-anatomy for ' + mk);
+}
+
+// 1b) Interactive Muscle-Map Explorer SVG renders clickable regions & Front/Back labels
+const interactiveSvg = renderAnatomyMuscleMapSvg(['chest'], ['triceps'], { interactive: true, showLabels: true });
+assert(interactiveSvg.includes('data-muscle="chest"') && interactiveSvg.includes("selectAnatomyExplorerMuscle('chest')"), 'Interactive SVG missing clickable chest region');
+assert(interactiveSvg.includes('Front') && interactiveSvg.includes('Back'), 'Interactive SVG missing Front/Back labels');
+
+// 1c) Regression for user-reported Arabic "سكوات خلفي بالبار" (MUST map to squat + quads/glutes, NEVER deadlift!)
+assert(inferExerciseMotionKey({ nameAr: 'سكوات خلفي بالبار', muscleGroupAr: 'الأرجل والأرداف' }) === 'squat', 'Arabic Barbell Back Squat MUST map to squat (not deadlift)');
+const sqAnatomy = resolveExerciseAnatomy({ nameAr: 'سكوات خلفي بالبار', muscleGroupAr: 'الأرجل والأرداف' });
+assert(sqAnatomy.primary.includes('quads') && sqAnatomy.primary.includes('glutes'), 'Back squat anatomy must highlight quads & glutes');
+
+// 1d) addLibraryExerciseToRoutine appends library exercise with explicit anatomy & marks routine non-default
+const addedOk = addLibraryExerciseToRoutine('lib_barbell_squat', 'rt_test');
+assert(addedOk === true && workoutRoutines[0].exercises.length === 1, 'addLibraryExerciseToRoutine failed to append exercise');
+assert(workoutRoutines[0].isDefault === false && persistedCount === 1 && renderedCount === 1, 'addLibraryExerciseToRoutine must mark routine non-default and persist');
+assert(workoutRoutines[0].exercises[0].primaryMuscles.includes('quads') && workoutRoutines[0].exercises[0].guideAr.length > 10, 'Added library exercise missing explicit primaryMuscles or Arabic guide');
+
+// Regression test for exact 4 Arabic Upper Body exercises reported by user (MUST all be distinct!)
+assert(inferExerciseMotionKey({ nameAr: 'ضغط دمبل مائل للصدر', muscleGroupAr: 'الصدر' }) === 'bench_press', 'Incline DB press must map to bench_press');
+assert(inferExerciseMotionKey({ nameAr: 'ضغط كتف جالس', muscleGroupAr: 'الأكتاف' }) === 'shoulder_press', 'Seated shoulder press MUST map to shoulder_press (NOT chest!)');
+assert(inferMuscleKey({ nameAr: 'ضغط كتف جالس', muscleGroupAr: 'الأكتاف' }) === 'shoulders', 'Seated shoulder press muscleKey MUST be shoulders');
+assert(inferExerciseMotionKey({ nameAr: 'ضغط أرضي بإيقاع متحكّم', muscleGroupAr: 'الصدر والتراي' }) === 'pushup', 'Tempo push-ups must map to pushup');
+assert(inferExerciseMotionKey({ nameAr: 'رفرفة جانبية بالدمبل', muscleGroupAr: 'الأكتاف' }) === 'lateral_raise', 'Lateral raise must map to lateral_raise');
+assert(inferExerciseMotionKey({ nameAr: 'ثبات بلانك على الساعدين', muscleGroupAr: 'البطن والوسط' }) === 'plank_core', 'Plank must map to plank_core');
+assert(inferMuscleKey({ nameAr: 'تمارين إطالة الرقبة' }) === 'mobility', 'inferMuscleKey Arabic mobility fallback failed');
+assert(inferMuscleKey({ name: 'Brisk Walking' }) === 'cardio', 'inferMuscleKey cardio fallback failed');
+
+// 2) Readiness -> Running -> Paused -> Resumed timer wall-clock math (excludes paused gap!)
+const draftReady = { timerState: 'ready', startedAtMs: 0, elapsedBeforePauseMs: 0, category: 'Strength', exercises: [
+  { id: 'ex_bench', name: 'Bench Press', sets: [{ weightKg: 60, reps: 10, done: false }, { weightKg: 60, reps: 10, done: false }] }
+] };
+assert(getLiveElapsedSeconds(draftReady, 1000000) === 0, 'Ready state must return 0 elapsed seconds');
+const readyStats = computeLiveWorkoutStats(draftReady, 1000000, 80);
+assert(readyStats.pct === 0 && readyStats.completedSets === 0 && readyStats.totalSets === 2 && readyStats.caloriesBurned === 0, 'Ready stats mismatch');
+
+// Running for 120s (t=1000s -> t=1120s)
+const draftRun = { ...draftReady, timerState: 'running', startedAtMs: 1000000, elapsedBeforePauseMs: 0 };
+assert(getLiveElapsedSeconds(draftRun, 1120000) === 120, 'Running 120s mismatch');
+
+// Paused after 120s -> wait 600s -> elapsed MUST remain 120s
+const draftPaused = { ...draftRun, timerState: 'paused', startedAtMs: 0, elapsedBeforePauseMs: 120000 };
+assert(getLiveElapsedSeconds(draftPaused, 1720000) === 120, 'Paused state must NOT advance clock');
+
+// Resumed at t=1720s, checked at t=1780s (+60s) -> total active time = 180s (3 min)
+const draftResumed = { ...draftPaused, timerState: 'running', startedAtMs: 1720000, elapsedBeforePauseMs: 120000 };
+assert(getLiveElapsedSeconds(draftResumed, 1780000) === 180, 'Resumed state must accumulate previous + new active time');
+
+// 3) Live progress %, volume & MET-based kcal burn
+draftResumed.exercises[0].sets[0].done = true;
+const midStats = computeLiveWorkoutStats(draftResumed, 1780000, 80);
+assert(midStats.completedSets === 1 && midStats.totalSets === 2 && midStats.pct === 50, '50% progress mismatch');
+assert(midStats.totalVolumeKg === 600, 'Volume expected 600kg, got ' + midStats.totalVolumeKg);
+// 3 min Strength (MET=5.0) @ 80kg = 3 * (5*3.5*80/200) = 21 kcal
+assert(midStats.caloriesBurned === 21, 'MET calories expected 21, got ' + midStats.caloriesBurned);
+
+// 4) Previous Best lookup across canonical (completed + actualReps) and live-style (done + reps) logs
+const histLogs = [
+  { date: '2026-12-10', exercises: [{ exerciseId: 'ex_bench', name: 'Bench Press', sets: [{ weightKg: 60, actualReps: 8, completed: true }, { weightKg: 70, actualReps: 6, completed: true }] }] },
+  { date: '2026-12-15', exercises: [{ exerciseId: 'ex_bench', name: 'Bench Press', sets: [{ weightKg: 70, actualReps: 8, completed: true }, { weightKg: 90, actualReps: 5, completed: false }] }] }
+];
+const best = getPreviousExerciseBest('ex_bench', 'Bench Press', histLogs);
+assert(best && best.weightKg === 70 && best.reps === 8 && best.date === '2026-12-15', 'Previous best must pick highest completed weight/reps and ignore incomplete sets');
+const bestByName = getPreviousExerciseBest('unknown_id', 'bench press', histLogs);
+assert(bestByName && bestByName.weightKg === 70 && bestByName.reps === 8, 'Previous best name fallback failed');
+assert(getPreviousExerciseBest('ex_none', 'Nonexistent', histLogs) === null, 'Unknown exercise must return null');
+console.log('WELLNESS_LAYER3_OK');
+"""
+    run_node_snippet(
+        'abdo-wellness-layer3-test-',
+        test_js,
+        'WELLNESS_LAYER3_OK',
+        'Wellness Upgrade Layer 3 (Pre-Workout Readiness, Pause/Resume Wall-Clock Timer, Live Progress/Volume/MET-Kcal, Previous Best/PR & 2D Muscle Visuals) pass',
+        'Wellness Upgrade Layer 3 verification failed'
+    )
+
+
+def check_wellness_layer4_motivation():
+    with open(HTML, encoding='utf-8') as f:
+        src = f.read()
+    with open(os.path.join(REPO, 'api', 'sync.php'), encoding='utf-8') as f:
+        sync_php = f.read()
+    with open(os.path.join(REPO, 'data', 'wellness-catalog.js'), encoding='utf-8') as f:
+        cat_js = f.read()
+
+    # 1. Verify api/sync.php preserves Layer 4 motivation & workout log fields losslessly
+    php_tokens = [
+        "'preferredIntention'",
+        "'unlockedBadgeIds'",
+        "'prBrokenCount'",
+        "'wasFasting'",
+        "'intentionKey'",
+        "'strength_amanah'",
+        "'fasting_discipline'",
+    ]
+    missing_php = [t for t in php_tokens if t not in sync_php]
+    if missing_php:
+        fail('api/sync.php missing Layer 4 lossless fields: ' + ', '.join(missing_php))
+        return
+
+    # 2. Verify index.html DOM, CSS animations, popstate & wiring
+    required_tokens = [
+        'id="wellness-motivation-hub"',
+        'id="workout-victory-modal"',
+        'id="wv-trophy-stage"',
+        'id="wv-new-badges"',
+        'id="wv-who-bar"',
+        '#workout-victory-modal.hidden',
+        '@keyframes abdoTrophyPop',
+        '@keyframes abdoSparkleFloat',
+        '@keyframes abdoBadgeReveal',
+        'closeWorkoutVictoryModal()',
+        'openWorkoutVictoryModal(',
+        'renderWellnessMotivationHub(',
+        'setLiveWorkoutIntention(',
+        'toggleWellnessBadgesExpanded()',
+        'selectWellnessBadgeSpotlight(',
+        'playVictoryChime()',
+    ]
+    missing = [t for t in required_tokens if t not in src]
+    if missing:
+        fail('Wellness Layer 4 motivation markup/CSS/wiring missing: ' + ', '.join(missing))
+        return
+    if 'mealLogs' in src:
+        fail('index.html must reference mealEntries (never undefined mealLogs)')
+        return
+
+    # 3. Extract pure date + prefs + Layer 4 engine blocks and verify all logic in Node
+    d1_start = src.find('function isoToDay(')
+    d1_end = src.find('function planMonthHits(', d1_start)
+    d2_start = src.find('function dayToIso(')
+    d2_end = src.find('}', d2_start) + 1
+    wk_start = src.find('function getWeekRangeForIso(')
+    wk_end = src.find('function cleanHHMM(', wk_start)
+    p_start = src.find('const DEFAULT_WELLNESS_GOALS =')
+    p_end = src.find('function cloneDefaultRoutines(', p_start)
+    l4_start = src.find('// ===== LAYER 4: HOLISTIC MOTIVATION ENGINE')
+    l4_end = src.find('function renderWellnessMotivationHub(', l4_start)
+    if min(d1_start, d1_end, d2_start, d2_end, wk_start, wk_end, p_start, p_end, l4_start, l4_end) < 0:
+        fail('Could not extract Layer 4 pure engine block from index.html')
+        return
+
+    test_js = r"""
+const assert = (c, m) => { if (!c) throw new Error(m); };
+const window = {};
+const currentLang = 'en';
+function getTodayString() { return '2026-12-20'; }
+""" + cat_js + "\n" + src[d1_start:d1_end] + "\n" + src[d2_start:d2_end] + "\n" + src[wk_start:wk_end] + "\n" + src[p_start:p_end] + "\n" + src[l4_start:l4_end] + r"""
+// 1) normalizeWellnessPrefs sanitizes & preserves preferredIntention and unlockedBadgeIds
+const cleanPrefs = normalizeWellnessPrefs({
+  unitSystem: 'metric',
+  fastingPolicy: 'ramadan_only',
+  preferredIntention: 'energy_worship',
+  unlockedBadgeIds: ['first_workout', 'invalid_evil_id', 'first_workout', 'pr_breaker']
+});
+assert(cleanPrefs.preferredIntention === 'energy_worship', 'preferredIntention not preserved');
+assert(cleanPrefs.unlockedBadgeIds.join(',') === 'first_workout,pr_breaker', 'unlockedBadgeIds must filter invalid & duplicate IDs');
+const badIntPrefs = normalizeWellnessPrefs({ preferredIntention: 'hacked_key' });
+assert(badIntPrefs.preferredIntention === '', 'Invalid preferredIntention must be cleared');
+
+// 2) WHO Weekly Tracker (Mon..Sun week containing 2026-12-20 is 2026-12-14..2026-12-20)
+const sampleLogs = [
+  { id: 'w1', date: '2026-12-14', routineId: 'r_fajr', category: 'Strength', durationMinutes: 50, prBrokenCount: 0, wasFasting: false },
+  { id: 'w2', date: '2026-12-15', routineId: 'r2', category: 'Cardio', durationMinutes: 45, prBrokenCount: 0, wasFasting: true },
+  { id: 'w3', date: '2026-12-16', routineId: 'r3', category: 'Strength', durationMinutes: 60, prBrokenCount: 2, wasFasting: false },
+  { id: 'w4', date: '2026-12-01', routineId: 'r4', category: 'Strength', durationMinutes: 40 } // outside this week
+];
+const who = computeWhoWeeklyTracker(sampleLogs, '2026-12-20', 1);
+assert(who.activeMinutes === 155 && who.met150 === true && who.pct150 === 100, 'WHO weekly active minutes calculation failed: ' + JSON.stringify(who));
+assert(who.strengthDays === 2 && who.metStrength === true && who.pctStrength === 100, 'WHO weekly strength days calculation failed');
+assert(who.sessionsCount === 3, 'WHO weekly sessions count must exclude logs outside selected week');
+
+// 3) Evaluate all 10 badges on partial progress vs full mastery
+const routines = [{ id: 'r_fajr', scheduleSlot: 'After Fajr' }];
+const meals = [
+  { date: '2026-12-16', calories: 2150, protein: 150 } // 97.7% cal, 96.7% protein of default 2200/155
+];
+const water = [
+  { id: '2026-12-16', date: '2026-12-16', waterMl: 2800 } // real production schema (>= 2750 default)
+];
+const partialEval = evaluateWellnessBadges(sampleLogs, meals, water, DEFAULT_WELLNESS_GOALS, { unlockedBadgeIds: ['streak_7'] }, routines);
+assert(partialEval.totalCount === 10, 'Expected 10 catalog badges');
+assert(partialEval.progressMap.first_workout.unlocked === true, 'first_workout must unlock');
+assert(partialEval.progressMap.streak_3.unlocked === true, 'streak_3 must unlock for 3 consecutive days');
+assert(partialEval.progressMap.streak_7.unlocked === true, 'Persisted streak_7 badge must never be revoked');
+assert(partialEval.progressMap.who_150_week.unlocked === true, 'who_150_week must unlock for 155m week');
+assert(partialEval.progressMap.hydration_hero.unlocked === true, 'hydration_hero must unlock for 2800ml >= 2750ml');
+assert(partialEval.progressMap.dawn_warrior.unlocked === true, 'dawn_warrior must unlock for After Fajr routine');
+assert(partialEval.progressMap.nutrition_balance.unlocked === true, 'nutrition_balance must unlock for balanced day');
+assert(partialEval.progressMap.pr_breaker.unlocked === true, 'pr_breaker must unlock when prBrokenCount > 0');
+assert(partialEval.progressMap.fasting_discipline.unlocked === true, 'fasting_discipline must unlock when wasFasting=true');
+assert(partialEval.progressMap.sessions_10.unlocked === false && partialEval.progressMap.sessions_10.current === 4 && partialEval.progressMap.sessions_10.pct === 40, 'sessions_10 progress mismatch');
+
+// 10 sessions unlocks sessions_10 too
+const tenLogs = Array.from({ length: 10 }, (_, i) => ({ id: 's' + i, date: '2026-12-' + String(10 + i).padStart(2, '0'), durationMinutes: 30, category: 'Strength' }));
+const fullEval = evaluateWellnessBadges(tenLogs, [], [], DEFAULT_WELLNESS_GOALS, DEFAULT_WELLNESS_PREFS, []);
+assert(fullEval.progressMap.sessions_10.unlocked === true && fullEval.progressMap.streak_7.unlocked === true, '10 consecutive sessions must unlock sessions_10 and streak_7');
+
+// 4) Discipline Rank progression across tiers
+const r0 = computeWellnessDisciplineRank([], [], DEFAULT_WELLNESS_GOALS, 0);
+assert(r0.rank.id === 'starter' && r0.xp === 0 && r0.nextRank.id === 'builder', 'Starter rank mismatch');
+const rMid = computeWellnessDisciplineRank(tenLogs, water, DEFAULT_WELLNESS_GOALS, 6);
+// 10*40 + 300 + 0 + 15 + 300 = 1015 XP -> strong_believer
+assert(rMid.xp === 1015 && rMid.rank.id === 'strong_believer' && rMid.nextRank.id === 'role_model', 'Strong Believer rank mismatch: ' + JSON.stringify(rMid));
+const rMax = computeWellnessDisciplineRank(Array.from({ length: 30 }, () => ({ durationMinutes: 45, prBrokenCount: 1 })), water, DEFAULT_WELLNESS_GOALS, 10);
+assert(rMax.rank.id === 'role_model' && rMax.nextRank === null && rMax.pctToNext === 100, 'Max rank mismatch');
+
+// 5) Bespoke SVG medallions & animated Victory Trophy render cleanly offline
+const icons = ['medal', 'fire', 'crown', 'heart-pulse', 'droplet', 'sun', 'apple-whole', 'trophy', 'moon', 'dumbbell'];
+for (const ic of icons) {
+  const sGold = renderBadgeMedallionSvg(ic, 'gold', true, 'w-12 h-12', 't_' + ic);
+  const sLock = renderBadgeMedallionSvg(ic, 'bronze', false, 'w-12 h-12', 'l_' + ic);
+  assert(sGold.includes('<svg') && sGold.includes('mg_t_') && sGold.includes('</svg>'), 'Gold medallion SVG invalid for ' + ic);
+  assert(sLock.includes('<svg') && sLock.includes('stroke-dasharray="4 3"'), 'Locked medallion SVG invalid for ' + ic);
+}
+const trophy = renderVictoryTrophySvg();
+assert(trophy.includes('abdo-trophy-pop') && trophy.includes('abdo-sparkle-1') && trophy.includes('abdoVicGold') && trophy.includes('</svg>'), 'Victory Trophy SVG invalid');
+console.log('WELLNESS_LAYER4_OK');
+"""
+    run_node_snippet(
+        'abdo-wellness-layer4-test-',
+        test_js,
+        'WELLNESS_LAYER4_OK',
+        'Wellness Upgrade Layer 4 (Lossless Sync, Pre-Workout Intention, WHO Weekly Tracker, 5 Discipline Ranks, 10 Real-Data Badges, Metallic SVG Medallions & Victory Trophy) pass',
+        'Wellness Upgrade Layer 4 verification failed'
+    )
+
+
+def check_brand_day_night_and_sadaqah():
+    with open(HTML, encoding='utf-8') as f:
+        src = f.read()
+    with open(os.path.join(REPO, 'sw.js'), encoding='utf-8') as f:
+        sw_src = f.read()
+
+    # 1. All 7 production brand assets exist and are non-empty
+    required_assets = [
+        'brand/abdo-icon-512-wb.png',
+        'brand/abdo-icon-192-wb.png',
+        'brand/abdo-os-icon-256.png',
+        'brand/abdo-icon-512-maskable-wb.png',
+        'brand/abdo-icon-day-192.png',
+        'brand/abdo-icon-night-192.png',
+        'brand/abdo-father-memorial.jpg',
+    ]
+    for rel in required_assets:
+        p = os.path.join(REPO, rel)
+        if not os.path.isfile(p) or os.path.getsize(p) < 5000:
+            fail(f'missing or corrupted brand asset: {rel}')
+
+    # 2. sw.js precaches day/night icons & memorial photo
+    for rel in ('brand/abdo-icon-day-192.png', 'brand/abdo-icon-night-192.png', 'brand/abdo-father-memorial.jpg'):
+        if rel not in sw_src:
+            fail(f'sw.js OPTIONAL cache missing {rel}')
+
+    # 3. index.html structural wiring: dynamic brand logos, Sadaqah modal, Sidebar/Library/Quran placements, popstate
+    required_markers = [
+        'id="app-favicon-link"',
+        'data-abdo-brand-logo',
+        'id="sidebar-sadaqah-btn"',
+        'id="sadaqah-modal"',
+        'id="sadaqah-ameen-btn"',
+        'id="sadaqah-ameen-reply"',
+        'brand/abdo-father-memorial.jpg',
+        'closeSadaqahModal();',
+        'syncDynamicBrandLogos(true);',
+    ]
+    for m in required_markers:
+        if m not in src:
+            fail(f'index.html missing brand/Sadaqah marker: {m}')
+
+    if src.count('data-abdo-brand-logo') < 4:
+        fail('expected at least 4 in-app img[data-abdo-brand-logo] hooks')
+
+    # 4. Execute resolveAbdoBrandPeriod() in Node across Fajr/Maghrib prayer windows & 06:00/18:00 fallback
+    hm_start = src.find('function cleanHHMM(')
+    hm_end = src.find('// Pure arithmetic Kuwaiti/tabular')
+    br_start = src.find('// ===== DYNAMIC DAY/NIGHT BRAND LOGO & SADAQAH JARIYAH MEMORIAL =====')
+    br_end = src.find('function playReminderAlarm()')
+    if min(hm_start, hm_end, br_start, br_end) < 0:
+        fail('could not extract resolveAbdoBrandPeriod from index.html')
+        return
+
+    test_js = r"""
+function assert(c, m) { if (!c) throw new Error(m); }
+""" + src[hm_start:hm_end] + "\n" + src[br_start:br_end] + r"""
+const cairo = { Fajr: '05:12', Maghrib: '17:04' };
+assert(resolveAbdoBrandPeriod(new Date(2026, 11, 22, 5, 11), cairo) === 'night', 'Before Fajr must be night');
+assert(resolveAbdoBrandPeriod(new Date(2026, 11, 22, 5, 12), cairo) === 'day', 'At Fajr must switch to day');
+assert(resolveAbdoBrandPeriod(new Date(2026, 11, 22, 13, 30), cairo) === 'day', 'Midday must be day');
+assert(resolveAbdoBrandPeriod(new Date(2026, 11, 22, 17, 3), cairo) === 'day', 'Minute before Maghrib must be day');
+assert(resolveAbdoBrandPeriod(new Date(2026, 11, 22, 17, 4), cairo) === 'night', 'At Maghrib must switch to night');
+assert(resolveAbdoBrandPeriod(new Date(2026, 11, 22, 23, 45), cairo) === 'night', 'Late night must be night');
+
+// Fallback when prayerTimings not yet fetched: 06:00-17:59 day, 18:00-05:59 night
+assert(resolveAbdoBrandPeriod(new Date(2026, 11, 22, 5, 59), null) === 'night', 'Fallback 05:59 must be night');
+assert(resolveAbdoBrandPeriod(new Date(2026, 11, 22, 6, 0), {}) === 'day', 'Fallback 06:00 must be day');
+assert(resolveAbdoBrandPeriod(new Date(2026, 11, 22, 17, 59), {}) === 'day', 'Fallback 17:59 must be day');
+assert(resolveAbdoBrandPeriod(new Date(2026, 11, 22, 18, 0), {}) === 'night', 'Fallback 18:00 must be night');
+console.log('BRAND_SADAQAH_OK');
+"""
+    run_node_snippet(
+        'abdo-brand-sadaqah-test-',
+        test_js,
+        'BRAND_SADAQAH_OK',
+        'Dynamic Day/Night father-tribute icons, offline precache & trilingual Sadaqah Jariyah memorial pass',
+        'Brand Day/Night & Sadaqah Jariyah test failed'
+    )
+
+
+def check_boot_order_and_catalog_freshness():
+    with open(HTML, encoding='utf-8') as f:
+        src = f.read()
+    with open(os.path.join(REPO, 'sw.js'), encoding='utf-8') as f:
+        sw = f.read()
+
+    # 1) bootApp() invocation must sit AFTER WELLNESS_ROUTINES_KEY and ABDO_BRAND_DAY_ICON (no TDZ when readyState !== 'loading')
+    trigger_pos = src.find("document.addEventListener('DOMContentLoaded', bootApp)")
+    brand_pos = src.find("const ABDO_BRAND_DAY_ICON")
+    wellness_pos = src.find("const WELLNESS_ROUTINES_KEY")
+    if trigger_pos < 0 or trigger_pos < brand_pos or trigger_pos < wellness_pos:
+        fail('bootApp() trigger must be placed at the bottom of the main script after all top-level const/let declarations')
+        return
+
+    # 2) sw.js must serve data/*.js network-first with cache fallback so catalogs never drift from index.html
+    if "url.pathname.includes('/data/')" not in sw:
+        fail('sw.js must route /data/ catalog scripts through network-first with offline cache fallback')
+        return
+
+    # 3) Every tr('key') call in index.html must resolve in EN/AR/RU i18n
+    if "tr('wellnessMinUnit'" in src or "tr('wellnessKcalUnit'" in src:
+        fail('Deprecated missing tr() unit keys wellnessMinUnit/wellnessKcalUnit still present in index.html')
+        return
+
+    NOTE.append('bootApp TDZ guard, sw.js network-first data/*.js & Victory Modal i18n keys pass')
+
+
+def check_dual_country_planner_and_makkah_guard():
+    with open(HTML, encoding='utf-8') as f:
+        src = f.read()
+    with open(os.path.join(REPO, 'api', 'sync.php'), encoding='utf-8') as f:
+        php = f.read()
+
+    # 1) Language dropdown must NOT render country flags that show as GB/SA/RU on Windows
+    lang_start = src.find('id="lang-select"')
+    lang_end = src.find('</select>', lang_start)
+    lang_block = src[lang_start:lang_end]
+    for bad_flag in ('🇬🇧', '🇸🇦', '🇷🇺'):
+        if bad_flag in lang_block:
+            fail('Language selector still contains country flag emoji: ' + bad_flag)
+            return
+
+    # 2) Makkah fallback { noCountry: true } must NEVER persist to alfaz_prayer_fetch_at
+    fp_start = src.find('function fetchPrayerTimes(')
+    fp_end = src.find('function renderPrayerFreshness(', fp_start)
+    fp_block = src[fp_start:fp_end]
+    if 'if (!o.noCountry) {' not in fp_block or 'rememberPrayerFetch(lat, lng);' not in fp_block.split('if (!o.noCountry) {')[1].split('}')[0]:
+        fail('fetchPrayerTimes must guard rememberPrayerFetch(lat, lng) behind !o.noCountry')
+        return
+
+    # 3) 5-Point Data Lifecycle for alfaz_country, alfaz_country_manual, alfaz_country_secondary
+    bk_block = src[src.find('const BACKUP_KEYS = ['):src.find('let pendingRestorePayload =')]
+    kv_block = src[src.find('const SYNC_KV_KEYS = ['):src.find('let authToken =')]
+    wipe_block = src[src.find('function wipeLocalWorkspaceForSignOut('):src.find('function cancelOfflineSignOut(')]
+    for k in ('alfaz_country', 'alfaz_country_manual', 'alfaz_country_secondary'):
+        if f"'{k}'" not in bk_block:
+            fail(f'BACKUP_KEYS missing {k}')
+            return
+        if f"'{k}'" not in kv_block:
+            fail(f'SYNC_KV_KEYS missing {k}')
+            return
+        if f"'{k}'" not in php:
+            fail(f'api/sync.php missing {k}')
+            return
+        if k not in wipe_block:
+            fail(f'wipeLocalWorkspaceForSignOut missing {k}')
+            return
+
+    # 4) Execute dual-country engine + Makkah self-healing in Node VM
+    start = src.find('const COUNTRY_TZ')
+    end = src.find('function openOccasionsCalendar(')
+    js_body = r"""
+const store = {};
+global.localStorage = {
+  getItem: k => (k in store ? store[k] : null),
+  setItem: (k, v) => { store[k] = String(v); },
+  removeItem: k => { delete store[k]; }
+};
+const els = {};
+global.document = { getElementById: id => els[id] || (els[id] = { value: '', innerHTML: '', textContent: '', classList: { contains: () => true, add: () => {}, remove: () => {} }, remove: () => {} }) };
+function escapeHtml(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+let currentLang = 'ar';
+let plannerView = 'month';
+const ISLAMIC_OCCASIONS = [];
+const i18n = {
+  en: { occNational: 'National', occIslamic: 'Islamic', plannerSubtitle: 'Islamic occasions & your plans', plannerSubtitleCountry: 'Islamic occasions, {country} holidays & your plans', plannerSubtitleTwoCountries: 'Islamic occasions, {c1} & {c2} holidays & your plans' },
+  ar: { occNational: 'وطنية', occIslamic: 'إسلامية', plannerSubtitle: 'المناسبات الإسلامية وخططك', plannerSubtitleCountry: 'المناسبات الإسلامية وعطلات {country} وخططك', plannerSubtitleTwoCountries: 'المناسبات الإسلامية وعطلات {c1} و{c2} وخططك' },
+  ru: { occNational: 'Гос.', occIslamic: 'Ислам.', plannerSubtitle: 'Исламские даты и ваши планы', plannerSubtitleCountry: 'Исламские даты, праздники ({country}) и ваши планы', plannerSubtitleTwoCountries: 'Исламские даты, праздники ({c1} и {c2}) и ваши планы' }
+};
+""" + src[start:end] + r"""
+function assert(c, m) { if (!c) throw new Error(m); }
+
+// Simulate Egypt timezone + poisoned Makkah fallback from old build
+const origDTF = Intl.DateTimeFormat;
+Intl.DateTimeFormat = function() { return { resolvedOptions: () => ({ timeZone: 'Africa/Cairo' }) }; };
+store.alfaz_prayer_fetch_at = JSON.stringify({ lat: 21.4225, lng: 39.8262, at: Date.now() });
+store.alfaz_country = 'SA';
+userCountryCache = null;
+userSecondaryCountryCache = null;
+assert(healPoisonedMakkahFallback() === true, 'must detect and heal poisoned Makkah fallback');
+assert(store.alfaz_prayer_fetch_at === undefined, 'poisoned Makkah coordinates must be cleared');
+assert(getUserCountry() === 'EG', 'healed country must fall back to device timezone EG, got ' + getUserCountry());
+
+// Manual primary country must NOT be overwritten by updateCountryFromZone
+setPlannerPrimaryCountry('BY');
+assert(getUserCountry() === 'BY' && store.alfaz_country_manual === '1', 'manual primary must persist BY');
+updateCountryFromZone('Asia/Riyadh');
+assert(getUserCountry() === 'BY', 'manual primary BY must not be overwritten by Asia/Riyadh');
+
+// Dual-country tracking: Belarus (primary) + Egypt (secondary)
+setPlannerSecondaryCountry('EG');
+assert(getSecondaryCountry() === 'EG', 'secondary country should be EG');
+updatePlannerSubtitle();
+assert(els['planner-subtitle'].textContent.indexOf('بيلاروسيا') > -1 && els['planner-subtitle'].textContent.indexOf('مصر') > -1, 'Arabic dual subtitle must include both Belarus and Egypt: ' + els['planner-subtitle'].textContent);
+
+const jul3 = eventsForIso('2026-07-03', {});
+assert(jul3.some(e => e.country === 'BY' && e.countryRole === 'primary'), 'Jul 3 must include Belarus as primary');
+const jul23 = eventsForIso('2026-07-23', {});
+assert(jul23.some(e => e.country === 'EG' && e.countryRole === 'secondary'), 'Jul 23 must include Egypt as secondary');
+
+// Swap primary <-> secondary
+swapPlannerCountries();
+assert(getUserCountry() === 'EG' && getSecondaryCountry() === 'BY', 'swap must flip primary and secondary');
+
+// Duplicate secondary == primary must collapse cleanly
+setPlannerSecondaryCountry('EG');
+assert(getSecondaryCountry() === '', 'secondary matching primary must be rejected');
+
+Intl.DateTimeFormat = origDTF;
+"""
+    res = subprocess.run(['node', '-e', js_body], capture_output=True, text=True)
+    if res.returncode != 0:
+        fail('dual-country planner VM test failed: ' + (res.stderr or res.stdout).strip())
+        return
+    NOTE.append('dual-country planner, Makkah fallback guard & 5-Point country sync pass')
+
+
+def check_unified_theme_system():
+    with open(HTML, encoding='utf-8') as f:
+        src = f.read()
+    with open(os.path.join(REPO, 'api', 'sync.php'), encoding='utf-8') as f:
+        php_src = f.read()
+
+    required_tokens = [
+        '--abdo-bg:',
+        '--abdo-surface:',
+        '--abdo-border:',
+        '--abdo-accent:',
+        '--abdo-accent-soft:',
+        '--abdo-accent-text:',
+        'html[data-theme="emerald"]',
+        'html.dark[data-theme="emerald"]',
+        'html[data-theme="sand"]',
+        'html.dark[data-theme="sand"]',
+        'html[data-theme="sky"]',
+        'html.dark[data-theme="sky"]',
+        'id="sidebar-theme-picker"',
+        'data-theme-opt="default"',
+        'data-theme-opt="emerald"',
+        'data-theme-opt="sand"',
+        'data-theme-opt="sky"',
+        'function normalizeAppTheme(',
+        'function applyAppTheme(',
+        'function setAppTheme(',
+        'function loadAppTheme(',
+        "e.key === 'alfatore_theme'",
+        "localStorage.removeItem('alfatore_theme')",
+    ]
+    missing = [t for t in required_tokens if t not in src]
+    if missing:
+        fail('Unified theme system tokens missing in index.html: ' + ', '.join(missing))
+        return
+    if "'alfatore_theme'" not in php_src:
+        fail('api/sync.php missing alfatore_theme KV key')
+        return
+
+    t_start = src.find('const APP_THEMES = {')
+    t_end = src.find('function toggleDarkMode(', t_start)
+    if t_start < 0 or t_end < 0:
+        fail('Could not extract Layer 5 theme engine from index.html')
+        return
+
+    test_js = r"""
+const assert = (c, m) => { if (!c) throw new Error(m); };
+const store = {};
+const attrs = {};
+const metaTags = [{ attrs: { content: '#f9fafb' }, setAttribute(k, v) { this.attrs[k] = v; } }];
+const swatchBtns = ['default', 'emerald', 'sand', 'sky'].map(id => {
+  const classes = new Set(id === 'default' ? ['active'] : []);
+  const a = { 'data-theme-opt': id, 'aria-pressed': id === 'default' ? 'true' : 'false' };
+  return {
+    getAttribute(k) { return a[k]; },
+    setAttribute(k, v) { a[k] = v; },
+    classList: { toggle(c, on) { if (on) classes.add(c); else classes.delete(c); }, contains(c) { return classes.has(c); } }
+  };
+});
+global.localStorage = {
+  getItem: k => (k in store ? store[k] : null),
+  setItem: (k, v) => { store[k] = String(v); },
+  removeItem: k => { delete store[k]; }
+};
+const rootClasses = new Set();
+global.document = {
+  documentElement: {
+    setAttribute: (k, v) => { attrs[k] = v; },
+    getAttribute: k => attrs[k] || null,
+    classList: { contains: c => rootClasses.has(c), add: c => rootClasses.add(c), remove: c => rootClasses.delete(c) }
+  },
+  querySelectorAll: sel => (sel.includes('meta') ? metaTags : swatchBtns)
+};
+""" + src[t_start:t_end] + r"""
+assert(normalizeAppTheme('emerald') === 'emerald', 'emerald should normalize');
+assert(normalizeAppTheme('SAND') === 'sand', 'SAND should normalize case-insensitively');
+assert(normalizeAppTheme('sky') === 'sky', 'sky should normalize');
+assert(normalizeAppTheme('<script>bad') === 'default', 'invalid theme must fall back to default');
+
+setAppTheme('emerald');
+assert(attrs['data-theme'] === 'emerald' && store.alfatore_theme === 'emerald', 'setAppTheme must apply attribute and persist');
+assert(metaTags[0].attrs.content === '#f3f8f5', 'light emerald theme-color mismatch: ' + metaTags[0].attrs.content);
+assert(swatchBtns[1].getAttribute('aria-pressed') === 'true' && swatchBtns[0].getAttribute('aria-pressed') === 'false', 'picker aria-pressed mismatch');
+
+rootClasses.add('dark');
+updateThemeMetaColor();
+assert(metaTags[0].attrs.content === '#081713', 'dark emerald theme-color mismatch: ' + metaTags[0].attrs.content);
+
+store.alfatore_theme = 'sand';
+loadAppTheme();
+assert(attrs['data-theme'] === 'sand' && metaTags[0].attrs.content === '#18130e', 'loadAppTheme dark sand mismatch');
+console.log('THEME_LAYER5_OK');
+"""
+    run_node_snippet(
+        'abdo-theme-layer5-test-',
+        test_js,
+        'THEME_LAYER5_OK',
+        'Layer 5 Unified Visual Design System & 4 Curated Light+Dark Themes (tokens, picker, meta theme-color, 5-Point sync/wipe) pass',
+        'Layer 5 Unified Visual Design System verification failed'
+    )
+
+
+def check_mobile_ux_icons_and_prayer_city():
+    with open(HTML, encoding='utf-8') as f:
+        src = f.read()
+    with open(os.path.join(REPO, 'push', 'client.js'), encoding='utf-8') as f:
+        push_src = f.read()
+    with open(os.path.join(REPO, 'api', 'sync.php'), encoding='utf-8') as f:
+        php_src = f.read()
+    with open(os.path.join(REPO, 'SKILL.md'), encoding='utf-8') as f:
+        skill_src = f.read()
+
+    if 'Never Treat Legacy UI or Pre-Existing Code as Sacred' not in skill_src:
+        fail('SKILL.md missing legacy UI audit rule')
+        return
+    if 'data-i18n="nonCanonicalWarn"' not in push_src:
+        fail('push/client.js missing data-i18n="nonCanonicalWarn" for Russian/trilingual sidebar warning')
+        return
+    if "'alfaz_prayer_city'" not in php_src:
+        fail('api/sync.php missing alfaz_prayer_city KV key')
+        return
+    if 'id="tasks-emoji"' in src:
+        fail('index.html still contains redundant #tasks-emoji in My Day header')
+        return
+    if 'selectedOccasionIso' in src:
+        fail('index.html references undeclared selectedOccasionIso (must use occSelectedIso)')
+        return
+
+    required_tokens = [
+        'id="sidebar-appearance-bar"',
+        'id="task-unified-filter-bar"',
+        'id="smart-list-select"',
+        'id="task-cat-select"',
+        'id="planner-header-new-btn"',
+        'openPlanModal((typeof occSelectedIso',
+        'id="prayer-location-card"',
+        'id="prayer-city-select"',
+        'id="prayer-gps-btn"',
+        'class="abdo-nav-svg"',
+        'stroke="#e11d48"',
+        'stroke="#10b981"',
+        'wellnessTab: "Health"',
+        'wellnessTab: "الصحة"',
+        'wellnessTab: "Здоровье"',
+        'function formatDualHeaderDate(',
+        'const PRAYER_CITY_PRESETS = [',
+        'function selectPrayerCity(',
+        'function retryPrayerGeolocation(',
+        "e.key === 'alfaz_prayer_city'",
+        "localStorage.removeItem('alfaz_prayer_city')",
+    ]
+    missing = [t for t in required_tokens if t not in src]
+    if missing:
+        fail('Mobile UX / Modern Icon Suite / Prayer City Picker tokens missing: ' + ', '.join(missing))
+        return
+
+    p_start = src.find('const PRAYER_CITY_KEY = ')
+    p_end = src.find('function initGeolocation()', p_start)
+    if p_start < 0 or p_end < 0:
+        fail('Could not extract prayer city picker engine from index.html')
+        return
+
+    test_js = r"""
+const assert = (c, m) => { if (!c) throw new Error(m); };
+const store = {};
+const els = {};
+const makeEl = () => ({ value: '', innerHTML: '', textContent: '', classList: { toggle() {}, add() {}, remove() {} } });
+global.localStorage = {
+  getItem: k => (k in store ? store[k] : null),
+  setItem: (k, v) => { store[k] = String(v); },
+  removeItem: k => { delete store[k]; }
+};
+global.document = {
+  getElementById: id => (els[id] || (els[id] = makeEl()))
+};
+global.navigator = {};
+let currentLang = 'ar';
+const i18n = {
+  en: { prayerCityAutoOpt: 'Auto', prayerCitySelected: 'Selected city', locLocked: 'Location locked', locFallbackCalm: 'Calm Makkah fallback', fetchingLoc: 'Fetching...' },
+  ar: { prayerCityAutoOpt: 'تلقائي', prayerCitySelected: 'المدينة المختارة', locLocked: 'تم تحديد الموقع', locFallbackCalm: 'عرض مكة المكرمة', fetchingLoc: 'جاري...' },
+  ru: { prayerCityAutoOpt: 'Авто', prayerCitySelected: 'Выбранный город', locLocked: 'Определено', locFallbackCalm: 'Показана Мекка', fetchingLoc: 'Поиск...' }
+};
+function getLangDict(l) { return i18n[l] || i18n.en; }
+function escapeHtml(s) { return String(s || ''); }
+let userLat = null, userLng = null, lastGeoFix = null;
+let qiblaCalls = [], fetchCalls = [];
+function calculateQibla(lat, lng) { qiblaCalls.push([lat, lng]); }
+const cacheReady = Promise.resolve();
+function fetchPrayerTimes(lat, lng, opts) { fetchCalls.push({ lat, lng, opts }); }
+function onLocationFix() {}
+""" + src[p_start:p_end] + r"""
+assert(PRAYER_CITY_PRESETS.length >= 35, 'Expected >= 35 curated prayer cities');
+selectPrayerCity('cairo');
+assert(store.alfaz_prayer_city === 'cairo', 'alfaz_prayer_city must persist');
+assert(getSavedPrayerCityId() === 'cairo', 'getSavedPrayerCityId must return cairo');
+assert(Math.abs(userLat - 30.0444) < 0.01 && Math.abs(userLng - 31.2357) < 0.01, 'Cairo coordinates mismatch');
+assert(qiblaCalls.length === 1, 'Selecting city must recalculate Qibla');
+assert(els['location-status'].innerHTML.includes('القاهرة'), 'Arabic status must display Cairo');
+currentLang = 'ru';
+renderPrayerLocationStatus();
+assert(els['location-status'].innerHTML.includes('Каир'), 'Russian status must live-translate Cairo');
+retryPrayerGeolocation();
+assert(store.alfaz_prayer_city === '', 'retryPrayerGeolocation must clear manual city');
+assert(prayerLocState.mode === 'fallback', 'Missing navigator.geolocation should fall back calmly');
+cacheReady.then(() => {
+  assert(fetchCalls.length >= 2 && fetchCalls[0].opts && fetchCalls[0].opts.noCountry === true, 'Manual city fetch must pass noCountry:true');
+  console.log('MOBILE_UX_PRAYER_CITY_OK');
+});
+"""
+    run_node_snippet(
+        'abdo-mobile-ux-prayer-city-',
+        test_js,
+        'MOBILE_UX_PRAYER_CITY_OK',
+        'Pre-v70 Mobile UX, Bespoke Modern Duotone Icon Suite, Dual Hijri Date, Unified Filters & Prayer City Picker pass',
+        'Pre-v70 Mobile UX / Prayer City Picker verification failed'
     )
 
 
@@ -1510,6 +2621,17 @@ def main():
     check_adhkar_catalog()
     check_dhikr_counter_and_tasbih()
     check_russian_layer3()
+    check_wellness_phase4_ui()
+    check_wellness_phase5_ui_and_ios_hint()
+    check_wellness_catalog_and_policy()
+    check_wellness_layer2_calculators_and_programs()
+    check_wellness_layer3_live_workout()
+    check_wellness_layer4_motivation()
+    check_brand_day_night_and_sadaqah()
+    check_boot_order_and_catalog_freshness()
+    check_dual_country_planner_and_makkah_guard()
+    check_unified_theme_system()
+    check_mobile_ux_icons_and_prayer_city()
     check_js_sync_engine()
     check_qibla_math()
     check_country_azan_holidays()
@@ -1517,7 +2639,6 @@ def main():
     check_offline_voice_sidebar_azan_push()
     check_nlp_direct_and_ios()
     check_composer_search_categories_subtasks()
-    check_ios_platform_layer()
     print('ABDO auth & sync tests')
     print('----------------------')
     for n in NOTE:

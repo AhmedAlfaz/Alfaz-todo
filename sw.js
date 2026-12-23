@@ -6,8 +6,8 @@
 // screen offline. So: required files use addAll (all-or-nothing, install fails -> the old worker
 // keeps serving and we fix the deploy), optional files are best-effort.
 
-// v69 release: unified iOS Platform Layer, voice capability guard, delegated submit-tap protection & inline offline sign-out confirm
-const VERSION = 'v69';
+// v70 release: Health & Wellness Hub (12 programs, anatomical muscle map, 48-exercise explorer, nutrition/fasting), Dual-Country Planner, Layer 5 4-Theme Design System, Bespoke Modern Duotone SVG Icons, Mobile UX Polish & 39-City Prayer Picker
+const VERSION = 'v70';
 const CACHE_NAME = 'alfaz-todo-' + VERSION;
 const UI_CDN_ORIGINS = ['https://cdn.tailwindcss.com', 'https://cdnjs.cloudflare.com'];
 
@@ -16,12 +16,15 @@ self.addEventListener('message', event => {
     event.ports[0].postMessage({ version: VERSION });
   }
 });
-const CORE = ['.', 'index.html', 'sw.js', 'site-config.json', 'data/adhkar-catalog.js'];
+const CORE = ['.', 'index.html', 'sw.js', 'site-config.json', 'data/adhkar-catalog.js', 'data/wellness-catalog.js'];
 const OPTIONAL = [
   'manifest.json',
   'brand/abdo-icon-192-wb.png',
   'brand/abdo-icon-512-wb.png',
-  'brand/abdo-icon-512-maskable-wb.png'
+  'brand/abdo-icon-512-maskable-wb.png',
+  'brand/abdo-icon-day-192.png',
+  'brand/abdo-icon-night-192.png',
+  'brand/abdo-father-memorial.jpg'
 ];
 
 self.addEventListener('install', event => {
@@ -57,23 +60,24 @@ self.addEventListener('fetch', event => {
             cache.put(req, res.clone()).catch(() => {});
           }
           return res;
-        }).catch(() => null);
-        if (cached) {
-          event.waitUntil(networkPromise);
-          return cached;
-        }
-        const fresh = await networkPromise;
-        if (fresh) return fresh;
-        return Response.error();
+        }).catch(() => cached);
+        return cached || networkPromise;
       })());
     }
     return;
   }
   if (url.pathname.endsWith('.php')) return;
 
-  // HTML and navigations: network first, cache as the offline fallback. Never serve a cached
-  // shell ahead of the network or updates become invisible for up to the CDN's max-age.
-  if (req.mode === 'navigate' || url.pathname.endsWith('.html')) {
+  // HTML, navigations, and app data/script modules: network first, cache as the offline fallback.
+  // Keeping data/*.js (wellness & adhkar catalogs) network-first alongside index.html guarantees
+  // they can never drift out of sync with the app shell when a browser already holds an older cache.
+  const isNetworkFirstAsset =
+    req.mode === 'navigate' ||
+    url.pathname.endsWith('.html') ||
+    url.pathname.includes('/data/') ||
+    url.pathname.endsWith('/push/client.js') ||
+    url.pathname.endsWith('/site-config.json');
+  if (isNetworkFirstAsset) {
     event.respondWith((async () => {
       try {
         const fresh = await fetch(req);
@@ -83,7 +87,7 @@ self.addEventListener('fetch', event => {
         }
         return fresh;
       } catch (e) {
-        const hit = (await caches.match(req)) || (await caches.match('index.html'));
+        const hit = (await caches.match(req)) || (req.mode === 'navigate' ? await caches.match('index.html') : null);
         if (hit) return hit;
         throw e;
       }
